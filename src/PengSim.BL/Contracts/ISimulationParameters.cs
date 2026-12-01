@@ -24,7 +24,7 @@ public interface ISimulationParameters
     /// <summary>Gets how penguins are spread across the map before the first iteration.</summary>
     PenguinDistribution PenguinDistribution { get; }
 
-    /// <summary>Gets the random seed for the initial placement, so the same seed gives the same placement.</summary>
+    /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort PenguinDistributionSeed { get; }
 
     /// <summary>Gets the number of steps to calculate after the initial placement. Should be at least 1.</summary>

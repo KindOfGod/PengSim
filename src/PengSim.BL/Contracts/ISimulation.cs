@@ -12,7 +12,11 @@ internal interface ISimulation
     /// <summary>Gets the penguins in this run by ID, starting at 1.</summary>
     IReadOnlyDictionary<ushort, IPenguin> Penguins { get; }
 
-    /// <summary>Moves each penguin once, in ID order, and records the resulting positions as a new frame.</summary>
+    /// <summary>
+    /// Moves each penguin once and records the resulting positions as a new frame. The move
+    /// order is reshuffled with the run's seed before each step, so no penguin always gets
+    /// the first pick of the free cells, and the same parameters still give the same run.
+    /// </summary>
     void Step();
 
     /// <summary>

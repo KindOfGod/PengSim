@@ -15,6 +15,15 @@ internal sealed class Simulation : ISimulation
     /// <summary>The map all penguins move on.</summary>
     private readonly IHexMap _map;
 
+    /// <summary>
+    /// The single source of randomness for this run, seeded from the parameters so the
+    /// same parameters always give the same run. Every random draw must use it.
+    /// </summary>
+    private readonly Random _random;
+
+    /// <summary>The penguin IDs in the order they move in the current step, reshuffled before each step.</summary>
+    private readonly ushort[] _moveOrder;
+
     /// <summary>The penguins by ID, starting at 1.</summary>
     private readonly Dictionary<ushort, IPenguin> _penguins = [];
 
@@ -45,6 +54,8 @@ internal sealed class Simulation : ISimulation
         parameters.Validate();
         Parameters = parameters;
         _map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
+        _random = new Random(parameters.PenguinDistributionSeed);
+        _moveOrder = new ushort[parameters.PenguinPopulation];
 
         _frames.Add(new SimulationStep(_map, _initialPositions.AsReadOnly()));
         Frames = _frames.AsReadOnly();
@@ -63,9 +74,10 @@ internal sealed class Simulation : ISimulation
     {
         var previousPositions = _frames[^1].Positions;
         var nextPositions = new PenguinPosition[previousPositions.Count];
-        for (var index = 0; index < nextPositions.Length; index++)
+        _random.Shuffle(_moveOrder);
+        foreach (var id in _moveOrder)
         {
-            var id = (ushort)(index + 1);
+            var index = id - 1;
             var current = previousPositions[index];
             var destination = _penguins[id].Move(current, _map, _occupiedCells);
             if (current != destination)
@@ -102,10 +114,9 @@ internal sealed class Simulation : ISimulation
             throw new NotSupportedException($"Distribution {Parameters.PenguinDistribution} is not implemented.");
         }
 
-        var random = new Random(Parameters.PenguinDistributionSeed);
         while (_penguins.Count < Parameters.PenguinPopulation)
         {
-            var position = _map.GetRandomPosition(random);
+            var position = _map.GetRandomPosition(_random);
             if (!_occupiedCells.Contains(position))
             {
                 AddPenguin(position);
@@ -143,5 +154,6 @@ internal sealed class Simulation : ISimulation
         var id = (ushort)(_penguins.Count + 1);
         _penguins.Add(id, new CenterApproachingPenguin(id));
         _initialPositions.Add(position);
+        _moveOrder[id - 1] = id;
     }
 }

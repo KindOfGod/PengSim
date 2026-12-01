@@ -247,7 +247,7 @@ The BL no longer uses offset or Cartesian coordinates. Before, positions were of
   - `Center`: the hexagon is point-symmetric, so its center is (MaxQ / 2, MaxR / 2), rounded down
   - `Contains`: three range checks, one for each pair of opposite sides
   - `Distance`: max(|Δq|, |Δr|, |Δq − Δr|)
-  - `SquaredEuclideanDistance`: Δq² − ΔqΔr + Δr², which the movement rule uses to break ties
+  - `SquaredEuclideanDistance`: Δq² − ΔqΔr + Δr², the straight-line distance
   - `GetNeighbors` and seeded `GetRandomPosition`
 - `HexMapTests` check all of this against brute force for every side combination from 1 to 6. That covers the cell count, side lengths, corners, the center, and breadth-first distances.
 - `IEnvironment` exposes `Map` instead of `Width`/`Height`. Its indexer takes a `PenguinPosition`. `IPenguin.Move` receives the map instead of a width and height. `ISimulationParameters.GridDimensions` has been removed.
@@ -372,3 +372,12 @@ Wind direction, wind speed, and air temperature were single floats for the whole
 - The four function types are `sealed record`s, so `SimulationParameters`, itself a record, compares by value again. As classes, two parameter sets with identical functions were unequal, because the functions compared by reference. `Coefficients` is computed on each access instead of being stored, because record equality includes every instance field, and a stored list would still compare by reference. The records are not positional: their state lives in private fields set by the validating constructor, so a `with` expression cannot skip the coefficient checks. The codec round-trip test now compares whole parameter sets with `Assert.Equal` instead of field by field.
 - The demo preset uses constant functions with the same values as before: no wind and -20.00 °C. Its code now ends in `y0y0y0zn7D0`.
 - No random draws were added, so the draw sequence is unchanged.
+
+## Straight-line distances for the demo penguin
+
+`CenterApproachingPenguin`, the penguin kind the demo and all current runs use, only moved to neighbors with a smaller hex distance to the center and used the straight-line distance only to choose among them. A penguin whose free neighbors all had the same hex distance stopped, even when one of them was closer in a straight line, so the swarm settled into a hexagon instead of a disc.
+
+- `CenterApproachingPenguin` now uses straight-line distances only (`IHexMap.SquaredEuclideanDistance`). It moves to the free neighbor closest to the center in a straight line, but only if that neighbor is strictly closer than its current cell. Every move gets closer, so penguins never move back and forth.
+- The hex distance (`IHexMap.Distance`) is no longer part of the movement rule.
+- The demo rule does not react to the weather.
+- No random draws were added or removed, so the draw sequence is unchanged. Codes replay with the same placement, but penguins can end up in different positions because the movement rule changed.

@@ -13,7 +13,7 @@ public sealed class SimulationParametersTests
         SideC = 3,
         PenguinPopulation = 5,
         PenguinDistribution = PenguinDistribution.Uniform,
-        PenguinDistributionSeed = 1,
+        Seed = 1,
         SimulatedSteps = 10,
         WindDirectionDegrees = 90f,
         WindSpeedMetersPerSecond = 3f,

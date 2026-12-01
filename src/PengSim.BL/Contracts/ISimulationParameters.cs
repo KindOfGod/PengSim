@@ -25,7 +25,7 @@ public interface ISimulationParameters
     PenguinDistribution PenguinDistribution { get; }
 
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
-    ushort PenguinDistributionSeed { get; }
+    ushort Seed { get; }
 
     /// <summary>Gets the number of steps to calculate after the initial placement. Should be at least 1.</summary>
     int SimulatedSteps { get; }

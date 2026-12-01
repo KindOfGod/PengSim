@@ -54,7 +54,7 @@ internal sealed class Simulation : ISimulation
         parameters.Validate();
         Parameters = parameters;
         _map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
-        _random = new Random(parameters.PenguinDistributionSeed);
+        _random = new Random(parameters.Seed);
         _moveOrder = new ushort[parameters.PenguinPopulation];
 
         _frames.Add(new SimulationStep(_map, _initialPositions.AsReadOnly()));

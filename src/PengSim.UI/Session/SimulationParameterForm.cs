@@ -46,7 +46,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         var maxPopulation = (ushort)Math.Min(ushort.MaxValue, map.CellCount);
 
         if (AskCount(screen, entered, 4, "Number of penguins", maxPopulation) is not { } population
-            || AskCount(screen, entered, 5, "Steps to simulate", int.MaxValue) is not { } steps
+            || AskCount(screen, entered, 5, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
             || ReadEnvironment(screen, entered, 6, WindDirection, steps) is not { } windDirection
             || ReadEnvironment(screen, entered, 7, WindSpeed, steps) is not { } windSpeed
             || ReadEnvironment(screen, entered, 8, Temperature, steps) is not { } temperature)

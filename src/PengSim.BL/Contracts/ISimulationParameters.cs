@@ -9,6 +9,12 @@ namespace PengSim.BL.Contracts;
 /// </remarks>
 public interface ISimulationParameters
 {
+    /// <summary>
+    /// The largest accepted <see cref="SimulatedSteps"/>. It keeps <see cref="Validate"/>, which evaluates the
+    /// environment functions at every step, fast and finite, and lies far above the planned 180,000 steps.
+    /// </summary>
+    const int MaxSimulatedSteps = 5_000_000;
+
     /// <summary>Gets the number of cells along the top and bottom sides.</summary>
     ushort SideA { get; }
 
@@ -27,7 +33,10 @@ public interface ISimulationParameters
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort Seed { get; }
 
-    /// <summary>Gets the number of steps to calculate after the initial placement. Should be at least 1.</summary>
+    /// <summary>
+    /// Gets the number of steps to calculate after the initial placement.
+    /// <see cref="Validate"/> rejects values outside [1, <see cref="MaxSimulatedSteps"/>].
+    /// </summary>
     int SimulatedSteps { get; }
 
     /// <summary>

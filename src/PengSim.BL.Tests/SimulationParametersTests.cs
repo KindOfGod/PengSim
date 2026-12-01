@@ -1,3 +1,4 @@
+using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Parameters;
 
@@ -31,6 +32,8 @@ public sealed class SimulationParametersTests
         ValidParameters with { PenguinPopulation = CellsOfHexWithSideThree + 1 },
         ValidParameters with { PenguinDistribution = (PenguinDistribution)1 },
         ValidParameters with { SimulatedSteps = 0 },
+        ValidParameters with { SimulatedSteps = ISimulationParameters.MaxSimulatedSteps + 1 },
+        ValidParameters with { SimulatedSteps = int.MaxValue },
         ValidParameters with { WindSpeed = new ConstantFunction(-1) },
         ValidParameters with { WindSpeed = new ConstantFunction(12001) },
         ValidParameters with { Temperature = new ConstantFunction(-9001) },

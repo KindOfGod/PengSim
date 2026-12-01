@@ -65,6 +65,7 @@ public sealed record SimulationParameters : ISimulationParameters
                 nameof(PenguinDistribution), PenguinDistribution, "Unknown distribution.");
         }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(SimulatedSteps, ISimulationParameters.MaxSimulatedSteps);
 
         ThrowIfOutOfRange(WindSpeed, MinWindSpeedMetersPerSecond, MaxWindSpeedMetersPerSecond, nameof(WindSpeed));
         ThrowIfOutOfRange(Temperature, MinTemperatureCelsius, MaxTemperatureCelsius, nameof(Temperature));

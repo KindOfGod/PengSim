@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Penguins;
 using PengSim.BL.Serialization;
 
 namespace PengSim.BL.Model;
@@ -140,7 +141,7 @@ internal sealed class Simulation : ISimulation
         }
 
         var id = (ushort)(_penguins.Count + 1);
-        _penguins.Add(id, new Penguin(id));
+        _penguins.Add(id, new CenterApproachingPenguin(id));
         _initialPositions.Add(position);
     }
 }

@@ -1,4 +1,5 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Parameters;
 using PengSim.BL.Model.Penguins;
 
@@ -10,7 +11,7 @@ internal static class DemoPreset
     private const ushort HexSideLength = 125;
     private const ushort PenguinCount = 500;
     private const ushort IterationCount = 1_000;
-    private const float TemperatureCelsius = -20f;
+    private const int TemperatureHundredths = -2000;
 
     /// <summary>The display name of the demo run.</summary>
     public const string Name = "Penguin demo";
@@ -28,8 +29,8 @@ internal static class DemoPreset
         PenguinDistribution = PenguinDistribution.Uniform,
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,
-        WindDirectionDegrees = 0f,
-        WindSpeedMetersPerSecond = 0f,
-        TemperatureCelsius = TemperatureCelsius,
+        WindDirection = new ConstantFunction(0),
+        WindSpeed = new ConstantFunction(0),
+        Temperature = new ConstantFunction(TemperatureHundredths),
     };
 }

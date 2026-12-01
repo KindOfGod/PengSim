@@ -9,7 +9,13 @@ internal interface IEnvironmentDrawer
     /// <summary>
     /// Opens playback at frame zero, or prints its plain overview when input or output is redirected.
     /// The header shows <paramref name="simulationName"/> and the <paramref name="parameterCode"/>
-    /// that recreates the run.
+    /// that recreates the run. The Information panel shows the weather of the selected frame, recomputed
+    /// from <paramref name="weather"/> because it is not stored.
     /// </summary>
-    void Show(IReadOnlyList<ISimulationStep> frames, HexFootprint footprint, string simulationName, string parameterCode);
+    void Show(
+        IReadOnlyList<ISimulationStep> frames,
+        IWeatherProvider weather,
+        HexFootprint footprint,
+        string simulationName,
+        string parameterCode);
 }

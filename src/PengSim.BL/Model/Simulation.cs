@@ -1,17 +1,14 @@
 using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Parameters;
 using PengSim.BL.Model.Penguins;
-using PengSim.BL.Serialization;
 
 namespace PengSim.BL.Model;
 
 /// <summary>Owns the penguins, working occupancy, and recorded positions of one run.</summary>
 internal sealed class Simulation : ISimulation
 {
-    /// <summary>Decodes parameter codes for <see cref="Simulation(string)"/>.</summary>
-    private static readonly ISimulationParametersCodec Codec = new SimulationParametersCodec();
-
     /// <summary>The map all penguins move on.</summary>
     private readonly IHexMap _map;
 
@@ -48,6 +45,9 @@ internal sealed class Simulation : ISimulation
     /// <inheritdoc />
     public IReadOnlyDictionary<ushort, IPenguin> Penguins { get; }
 
+    /// <inheritdoc />
+    public IWeatherProvider Weather { get; }
+
     /// <summary>
     /// Validates the parameters, creates the map, and places penguins of <paramref name="penguinKind"/>
     /// as frame zero. Throws an <see cref="ArgumentException"/> when the parameters are invalid.
@@ -60,6 +60,7 @@ internal sealed class Simulation : ISimulation
         _map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
         _random = new Random(parameters.Seed);
         _moveOrder = new ushort[parameters.PenguinPopulation];
+        Weather = new WeatherProvider(parameters.WindDirection, parameters.WindSpeed, parameters.Temperature);
 
         _frames.Add(new SimulationStep(_map, _initialPositions.AsReadOnly()));
         Frames = _frames.AsReadOnly();
@@ -67,23 +68,18 @@ internal sealed class Simulation : ISimulation
         PlacePenguins();
     }
 
-    /// <summary>Decodes a parameter code and creates the simulation it describes, like <see cref="Simulation(ISimulationParameters, PenguinKind)"/>.</summary>
-    public Simulation(string code, PenguinKind penguinKind)
-        : this(Codec.Decode(code), penguinKind)
-    {
-    }
-
     /// <inheritdoc />
     public void Step()
     {
         var previousPositions = _frames[^1].Positions;
+        var weather = Weather.GetWeather(_frames.Count);
         var nextPositions = new PenguinPosition[previousPositions.Count];
         _random.Shuffle(_moveOrder);
         foreach (var id in _moveOrder)
         {
             var index = id - 1;
             var current = previousPositions[index];
-            var destination = _penguins[id].Move(current, _map, _occupiedCells);
+            var destination = _penguins[id].Move(current, _map, _occupiedCells, weather);
             if (current != destination)
             {
                 _occupiedCells.Remove(current);

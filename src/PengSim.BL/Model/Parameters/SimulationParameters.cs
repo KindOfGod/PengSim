@@ -5,7 +5,17 @@ namespace PengSim.BL.Model.Parameters;
 /// <summary>Immutable simulation parameters, entered in the UI or decoded from a parameter code.</summary>
 public sealed record SimulationParameters : ISimulationParameters
 {
-    private const float FullTurnDegrees = 360f;
+    /// <summary>The lowest accepted temperature. The coldest temperature ever measured is -89.2 °C, in Antarctica.</summary>
+    private const double MinTemperatureCelsius = -90;
+
+    /// <summary>The highest accepted temperature.</summary>
+    private const double MaxTemperatureCelsius = 60;
+
+    /// <summary>The lowest accepted wind speed. Negative speeds are rejected rather than clamped.</summary>
+    private const double MinWindSpeedMetersPerSecond = 0;
+
+    /// <summary>The highest accepted wind speed, 432 km/h, above the strongest Antarctic katabatic winds.</summary>
+    private const double MaxWindSpeedMetersPerSecond = 120;
 
     /// <inheritdoc />
     public required ushort SideA { get; init; }
@@ -29,31 +39,20 @@ public sealed record SimulationParameters : ISimulationParameters
     public required int SimulatedSteps { get; init; }
 
     /// <inheritdoc />
-    /// <remarks>Any angle is accepted and normalized, so -90 becomes 270. Angles within [0, 360) are kept exactly.</remarks>
-    public required float WindDirectionDegrees
-    {
-        get;
-        init
-        {
-            var remainder = value % FullTurnDegrees;
-            if (remainder < 0)
-            {
-                remainder += FullTurnDegrees;
-            }
-
-            // A tiny negative angle such as -0.00001 rounds up to a full turn when 360 is added.
-            field = remainder == FullTurnDegrees ? 0 : remainder;
-        }
-    }
+    public required IEnvironmentFunction WindDirection { get; init; }
 
     /// <inheritdoc />
-    public required float WindSpeedMetersPerSecond { get; init; }
+    public required IEnvironmentFunction WindSpeed { get; init; }
 
     /// <inheritdoc />
-    public required float TemperatureCelsius { get; init; }
+    public required IEnvironmentFunction Temperature { get; init; }
 
     /// <inheritdoc />
-    /// <remarks>The side lengths are checked by creating the <see cref="HexMap"/>.</remarks>
+    /// <remarks>
+    /// The side lengths are checked by creating the <see cref="HexMap"/>. Wind speed and temperature are
+    /// evaluated at every step, so any function kind is checked by the values it actually produces.
+    /// Wind direction has no range because it is wrapped into [0, 360).
+    /// </remarks>
     public void Validate()
     {
         IHexMap mapWithValidSides = new HexMap(SideA, SideB, SideC);
@@ -67,18 +66,24 @@ public sealed record SimulationParameters : ISimulationParameters
         }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);
 
-        ThrowIfNotFinite(WindDirectionDegrees, nameof(WindDirectionDegrees));
-        ThrowIfNotFinite(WindSpeedMetersPerSecond, nameof(WindSpeedMetersPerSecond));
-        ArgumentOutOfRangeException.ThrowIfNegative(WindSpeedMetersPerSecond);
-        ThrowIfNotFinite(TemperatureCelsius, nameof(TemperatureCelsius));
+        ThrowIfOutOfRange(WindSpeed, MinWindSpeedMetersPerSecond, MaxWindSpeedMetersPerSecond, nameof(WindSpeed));
+        ThrowIfOutOfRange(Temperature, MinTemperatureCelsius, MaxTemperatureCelsius, nameof(Temperature));
     }
 
-    /// <summary>Throws an <see cref="ArgumentOutOfRangeException"/> for NaN or infinite values.</summary>
-    private static void ThrowIfNotFinite(float value, string name)
+    /// <summary>
+    /// Throws an <see cref="ArgumentOutOfRangeException"/> when the function leaves [min, max]
+    /// at any step from 0 to <see cref="SimulatedSteps"/>.
+    /// </summary>
+    private void ThrowIfOutOfRange(IEnvironmentFunction function, double min, double max, string name)
     {
-        if (!float.IsFinite(value))
+        for (var step = 0; step <= SimulatedSteps; step++)
         {
-            throw new ArgumentOutOfRangeException(name, value, "The value must be a finite number.");
+            var value = function.Evaluate(step);
+            if (value < min || value > max)
+            {
+                throw new ArgumentOutOfRangeException(
+                    name, value, $"At step {step}, the value must be between {min} and {max}.");
+            }
         }
     }
 }

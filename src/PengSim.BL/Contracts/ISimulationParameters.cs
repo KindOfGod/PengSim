@@ -30,14 +30,23 @@ public interface ISimulationParameters
     /// <summary>Gets the number of steps to calculate after the initial placement. Should be at least 1.</summary>
     int SimulatedSteps { get; }
 
-    /// <summary>Gets the direction the wind blows from, in degrees within [0, 360).</summary>
-    float WindDirectionDegrees { get; }
+    /// <summary>
+    /// Gets the direction the wind blows from over the steps, in degrees.
+    /// Values outside [0, 360) are wrapped into that range when evaluated.
+    /// </summary>
+    IEnvironmentFunction WindDirection { get; }
 
-    /// <summary>Gets the finite, non-negative wind speed in meters per second.</summary>
-    float WindSpeedMetersPerSecond { get; }
+    /// <summary>
+    /// Gets the wind speed over the steps, in meters per second.
+    /// <see cref="Validate"/> rejects values outside [0, 120] at any step.
+    /// </summary>
+    IEnvironmentFunction WindSpeed { get; }
 
-    /// <summary>Gets the finite air temperature in degrees Celsius.</summary>
-    float TemperatureCelsius { get; }
+    /// <summary>
+    /// Gets the air temperature over the steps, in degrees Celsius.
+    /// <see cref="Validate"/> rejects values outside [-90, 60] at any step.
+    /// </summary>
+    IEnvironmentFunction Temperature { get; }
 
     /// <summary>
     /// Throws an <see cref="ArgumentException"/> if the parameters cannot describe a

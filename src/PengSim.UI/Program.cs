@@ -1,7 +1,5 @@
 using Autofac;
 using PengSim.BL;
-using PengSim.BL.Contracts;
-using PengSim.BL.Serialization;
 using PengSim.UI.Map;
 using PengSim.UI.Rendering;
 using PengSim.UI.Session;
@@ -18,7 +16,7 @@ builder.RegisterType<EnvironmentDrawer>().As<IEnvironmentDrawer>();
 // Each terminal session disposes its screen and presenter when it exits.
 builder.RegisterType<TerminalPresenter>().As<ITerminalPresenter>().ExternallyOwned();
 builder.RegisterType<SessionScreen>().As<ISessionScreen>().ExternallyOwned();
-builder.RegisterType<SimulationParametersCodec>().As<ISimulationParametersCodec>();
+builder.RegisterType<EnvironmentFunctionForm>().As<IEnvironmentFunctionForm>();
 builder.RegisterType<SimulationParameterForm>().As<ISimulationParameterForm>();
 builder.RegisterType<SimulationSession>().As<ISimulationSession>();
 

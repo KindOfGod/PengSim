@@ -7,11 +7,12 @@ internal interface ISessionScreen : IDisposable
     MenuChoice? WaitForMenuChoice();
 
     /// <summary>
-    /// Asks for one line of text, starting with <paramref name="initialText"/>. Shows
-    /// <paramref name="error"/> below the input when it is set. Returns the confirmed
-    /// text, or null when the user presses Escape.
+    /// Asks for one line of text, starting with <paramref name="initialText"/>. Shows the
+    /// <paramref name="entered"/> lines above the question, such as the answers given so far, and
+    /// <paramref name="error"/> below the input when it is set. Returns the confirmed text, or null
+    /// when the user presses Escape.
     /// </summary>
-    string? ReadLine(string title, string label, string initialText, string? error);
+    string? ReadLine(string title, IReadOnlyList<string> entered, string label, string initialText, string? error);
 
     /// <summary>Shows an error message and waits until the user presses any key.</summary>
     void ShowError(string title, string message);

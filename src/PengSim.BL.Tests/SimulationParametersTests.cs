@@ -1,3 +1,4 @@
+using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Parameters;
 
 namespace PengSim.BL.Tests;
@@ -15,9 +16,9 @@ public sealed class SimulationParametersTests
         PenguinDistribution = PenguinDistribution.Uniform,
         Seed = 1,
         SimulatedSteps = 10,
-        WindDirectionDegrees = 90f,
-        WindSpeedMetersPerSecond = 3f,
-        TemperatureCelsius = -15f,
+        WindDirection = new ConstantFunction(9000),
+        WindSpeed = new ConstantFunction(300),
+        Temperature = new ConstantFunction(-1500),
     };
 
     public static TheoryData<SimulationParameters> InvalidParameters =>
@@ -30,9 +31,25 @@ public sealed class SimulationParametersTests
         ValidParameters with { PenguinPopulation = CellsOfHexWithSideThree + 1 },
         ValidParameters with { PenguinDistribution = (PenguinDistribution)1 },
         ValidParameters with { SimulatedSteps = 0 },
-        ValidParameters with { WindSpeedMetersPerSecond = -0.5f },
-        ValidParameters with { WindSpeedMetersPerSecond = float.PositiveInfinity },
-        ValidParameters with { TemperatureCelsius = float.NaN },
+        ValidParameters with { WindSpeed = new ConstantFunction(-1) },
+        ValidParameters with { WindSpeed = new ConstantFunction(12001) },
+        ValidParameters with { Temperature = new ConstantFunction(-9001) },
+        ValidParameters with { Temperature = new ConstantFunction(6001) },
+        // Dips to -0.50 m/s at step 3 only.
+        ValidParameters with { WindSpeed = new SineFunction(0, 50, 4, 0) },
+        // Reaches 121.00 m/s at the last step, 10.
+        ValidParameters with { WindSpeed = new LinearFunction(0, 12100, 10) },
+        // Switches to -91.00 °C at the last step, 10.
+        ValidParameters with { Temperature = new StepFunction(0, -9100, 10) },
+    ];
+
+    public static TheoryData<SimulationParameters> BoundaryParameters =>
+    [
+        ValidParameters with { WindSpeed = new ConstantFunction(0) },
+        ValidParameters with { WindSpeed = new ConstantFunction(12000) },
+        ValidParameters with { Temperature = new ConstantFunction(-9000) },
+        ValidParameters with { Temperature = new ConstantFunction(6000) },
+        ValidParameters with { Temperature = new SineFunction(-1500, 7500, 4, 0) },
     ];
 
     [Fact]
@@ -57,29 +74,27 @@ public sealed class SimulationParametersTests
     }
 
     [Theory]
-    [InlineData(-90f, 270f)]
-    [InlineData(360f, 0f)]
-    [InlineData(450f, 90f)]
-    [InlineData(-720f, 0f)]
-    [InlineData(725f, 5f)]
-    [InlineData(-0.00001f, 0f)]
-    public void Wind_direction_is_normalized_to_a_full_turn(float input, float expected)
+    [MemberData(nameof(BoundaryParameters))]
+    public void Validate_accepts_values_on_the_range_boundaries(SimulationParameters parameters)
     {
-        var parameters = ValidParameters with { WindDirectionDegrees = input };
+        parameters.Validate();
+    }
 
-        Assert.Equal(expected, parameters.WindDirectionDegrees);
+    [Fact]
+    public void Validate_ignores_values_after_the_last_step()
+    {
+        var parameters = ValidParameters with { Temperature = new StepFunction(0, -9100, 11) };
+
+        parameters.Validate();
     }
 
     [Theory]
-    [InlineData(0f)]
-    [InlineData(0.00001f)]
-    [InlineData(1.1f)]
-    [InlineData(270f)]
-    [InlineData(359.99997f)]
-    public void Wind_direction_within_a_full_turn_is_kept_exactly(float angle)
+    [InlineData(-3_600_000)]
+    [InlineData(100_000)]
+    public void Validate_accepts_any_wind_direction(int directionHundredths)
     {
-        var parameters = ValidParameters with { WindDirectionDegrees = angle };
+        var parameters = ValidParameters with { WindDirection = new ConstantFunction(directionHundredths) };
 
-        Assert.Equal(BitConverter.SingleToUInt32Bits(angle), BitConverter.SingleToUInt32Bits(parameters.WindDirectionDegrees));
+        parameters.Validate();
     }
 }

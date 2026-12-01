@@ -1,4 +1,5 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Environment;
 
 namespace PengSim.BL.Model.Penguins;
 
@@ -15,7 +16,9 @@ public sealed class CenterApproachingPenguin : IPenguin
     }
 
     /// <inheritdoc />
-    PenguinPosition IPenguin.Move(PenguinPosition current, IHexMap map, IReadOnlySet<PenguinPosition> occupied)
+    /// <remarks>The demo rule does not react to the weather yet.</remarks>
+    PenguinPosition IPenguin.Move(
+        PenguinPosition current, IHexMap map, IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
         var center = map.Center;
         var stepsToCenter = map.Distance(current, center);

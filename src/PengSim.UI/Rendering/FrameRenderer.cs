@@ -1,3 +1,5 @@
+using System.Globalization;
+using PengSim.BL.Model.Environment;
 using PengSim.UI.Map;
 
 namespace PengSim.UI.Rendering;
@@ -15,6 +17,12 @@ internal sealed class FrameRenderer(
     private const uint SelectionColor = 0xffd75f;
     private const uint CenterColor = 0xfff0a0;
     private const string HeaderGap = "    ";
+
+    /// <summary>The angle each compass point covers.</summary>
+    private const double CompassSectorDegrees = 45;
+
+    /// <summary>The eight compass points, clockwise from north.</summary>
+    private static readonly string[] CompassPoints = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
     private static readonly (string Key, string Action)[] Shortcuts =
     [
@@ -37,6 +45,7 @@ internal sealed class FrameRenderer(
         string parameterCode,
         int iteration,
         int lastIteration,
+        Weather weather,
         int speed,
         FrameLayout layout,
         bool ansi = true)
@@ -71,7 +80,7 @@ internal sealed class FrameRenderer(
 
         if (layout.Information is { } info)
         {
-            DrawInformation(screen, footprint, camera, level, overview.Level, info);
+            DrawInformation(screen, footprint, camera, level, overview.Level, weather, info);
         }
 
         DrawLegend(screen, layout);
@@ -165,14 +174,19 @@ internal sealed class FrameRenderer(
 
     private void DrawInformation(
         ITerminalBuffer screen, HexFootprint footprint, IMapCamera camera,
-        int level, int overviewLevel, FrameRect panel)
+        int level, int overviewLevel, Weather weather, FrameRect panel)
     {
         screen.Box(panel.X, panel.Y, panel.Width, panel.Height,
             "Information", PanelColor);
         var (q, r) = footprint.ToMap(camera.Center);
+        // The weather comes right after the position, so it stays visible when a short panel cuts off the last lines.
+        // It uses a decimal point like the parameter form, whatever the system culture.
         var lines = new[]
         {
             $"Center: q {q}, r {r}",
+            string.Create(CultureInfo.InvariantCulture,
+                $"Wind: {weather.WindDirectionDegrees:0.00}° {CompassPoint(weather.WindDirectionDegrees)}, {weather.WindSpeedMetersPerSecond:0.00} m/s"),
+            string.Create(CultureInfo.InvariantCulture, $"Air: {weather.TemperatureCelsius:0.00} °C"),
             camera.Level.HasValue
                 ? $"Detail L{level} / overview L{overviewLevel}"
                 : $"Full overview L{overviewLevel}",
@@ -185,6 +199,16 @@ internal sealed class FrameRenderer(
             screen.Text(panel.X + 1, panel.Y + i + 1, lines[i],
                 IHeatmapPalette.DefaultColor, panel.Width - 2);
         }
+    }
+
+    /// <summary>
+    /// Returns the nearest of the eight compass points for a direction the wind blows from,
+    /// such as "W" for 270°.
+    /// </summary>
+    private static string CompassPoint(double degrees)
+    {
+        var index = (int)Math.Round(degrees / CompassSectorDegrees) % CompassPoints.Length;
+        return CompassPoints[index];
     }
 
     /// <summary>

@@ -6,7 +6,8 @@ using PengSim.BL.Model.Penguins;
 namespace PengSim.BL;
 
 /// <inheritdoc />
-public sealed class SimulationEngine : ISimulationEngine
+/// <param name="codec">Decodes the parameter codes passed to <see cref="CreateSimulation(string, PenguinKind)"/>.</param>
+public sealed class SimulationEngine(ISimulationParametersCodec codec) : ISimulationEngine
 {
     /// <summary>The active run, or null before the first call to <see cref="CreateSimulation(ISimulationParameters, PenguinKind)"/>.</summary>
     private ISimulation? _simulation;
@@ -22,6 +23,9 @@ public sealed class SimulationEngine : ISimulationEngine
         _simulation?.Penguins ?? ReadOnlyDictionary<ushort, IPenguin>.Empty;
 
     /// <inheritdoc />
+    public IWeatherProvider? Weather => _simulation?.Weather;
+
+    /// <inheritdoc />
     public ISimulationEngine CreateSimulation(ISimulationParameters parameters, PenguinKind penguinKind)
     {
         _simulation = new Simulation(parameters, penguinKind);
@@ -31,7 +35,7 @@ public sealed class SimulationEngine : ISimulationEngine
     /// <inheritdoc />
     public ISimulationEngine CreateSimulation(string code, PenguinKind penguinKind)
     {
-        _simulation = new Simulation(code, penguinKind);
+        _simulation = new Simulation(codec.Decode(code), penguinKind);
         return this;
     }
 

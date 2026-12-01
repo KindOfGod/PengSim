@@ -17,7 +17,7 @@ namespace PengSim.BL.Model.Environment;
 /// result is scaled by <see cref="IEnvironmentFunction.ValueScale"/>.
 /// Example: <c>new LinearFunction(-1000, 300, 500)</c> is -10.00 at step 0, -7.00 at step 500, and -4.00 at step 1000.
 /// </remarks>
-public sealed class LinearFunction : IEnvironmentFunction
+public sealed record LinearFunction : IEnvironmentFunction
 {
     private readonly int _startHundredths;
     private readonly int _changeHundredths;
@@ -27,7 +27,8 @@ public sealed class LinearFunction : IEnvironmentFunction
     public EnvironmentFunctionKind Kind => EnvironmentFunctionKind.Linear;
 
     /// <inheritdoc />
-    public IReadOnlyList<int> Coefficients { get; }
+    /// <remarks>Computed on each access, so record equality compares the fields, not a list reference.</remarks>
+    public IReadOnlyList<int> Coefficients => [_startHundredths, _changeHundredths, _durationSteps];
 
     /// <summary>Creates a steady trend that starts at a value and changes by a fixed amount every <paramref name="durationSteps"/> steps.</summary>
     /// <param name="startHundredths">The value at step 0, in hundredths of the variable's unit.</param>
@@ -41,7 +42,6 @@ public sealed class LinearFunction : IEnvironmentFunction
         _startHundredths = startHundredths;
         _changeHundredths = changeHundredths;
         _durationSteps = durationSteps;
-        Coefficients = [startHundredths, changeHundredths, durationSteps];
     }
 
     /// <inheritdoc />

@@ -19,7 +19,7 @@ namespace PengSim.BL.Model.Environment;
 /// Example: <c>new SineFunction(-500, 300, 24, 0)</c> is -5.00 at step 0, peaks at -2.00 at step 6,
 /// is back to -5.00 at step 12, drops to -8.00 at step 18, and repeats from step 24.
 /// </remarks>
-public sealed class SineFunction : IEnvironmentFunction
+public sealed record SineFunction : IEnvironmentFunction
 {
     /// <summary>The shortest useful period. With a period of 1, every step hits a zero of the sine.</summary>
     private const int MinPeriodSteps = 2;
@@ -33,7 +33,8 @@ public sealed class SineFunction : IEnvironmentFunction
     public EnvironmentFunctionKind Kind => EnvironmentFunctionKind.Sine;
 
     /// <inheritdoc />
-    public IReadOnlyList<int> Coefficients { get; }
+    /// <remarks>Computed on each access, so record equality compares the fields, not a list reference.</remarks>
+    public IReadOnlyList<int> Coefficients => [_offsetHundredths, _amplitudeHundredths, _periodSteps, _shiftSteps];
 
     /// <summary>Creates a curve that oscillates around an offset and repeats every <paramref name="periodSteps"/> steps.</summary>
     /// <param name="offsetHundredths">The middle value of the oscillation, in hundredths of the variable's unit.</param>
@@ -54,7 +55,6 @@ public sealed class SineFunction : IEnvironmentFunction
         _amplitudeHundredths = amplitudeHundredths;
         _periodSteps = periodSteps;
         _shiftSteps = shiftSteps;
-        Coefficients = [offsetHundredths, amplitudeHundredths, periodSteps, shiftSteps];
     }
 
     /// <inheritdoc />

@@ -84,7 +84,7 @@ public sealed class SimulationParametersCodecTests
     {
         var decoded = _codec.Decode(_codec.Encode(parameters));
 
-        AssertSameParameters(parameters, decoded);
+        Assert.Equal<ISimulationParameters>(parameters, decoded);
     }
 
     [Theory]
@@ -231,26 +231,6 @@ public sealed class SimulationParametersCodecTests
         var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "0z1771");
 
         Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
-    }
-
-    private static void AssertSameParameters(ISimulationParameters expected, ISimulationParameters actual)
-    {
-        Assert.Equal(expected.SideA, actual.SideA);
-        Assert.Equal(expected.SideB, actual.SideB);
-        Assert.Equal(expected.SideC, actual.SideC);
-        Assert.Equal(expected.PenguinPopulation, actual.PenguinPopulation);
-        Assert.Equal(expected.PenguinDistribution, actual.PenguinDistribution);
-        Assert.Equal(expected.Seed, actual.Seed);
-        Assert.Equal(expected.SimulatedSteps, actual.SimulatedSteps);
-        AssertSameFunction(expected.WindDirection, actual.WindDirection);
-        AssertSameFunction(expected.WindSpeed, actual.WindSpeed);
-        AssertSameFunction(expected.Temperature, actual.Temperature);
-    }
-
-    private static void AssertSameFunction(IEnvironmentFunction expected, IEnvironmentFunction actual)
-    {
-        Assert.Equal(expected.Kind, actual.Kind);
-        Assert.Equal(expected.Coefficients, actual.Coefficients);
     }
 
     private static string ReplaceSegment(string code, int index, string segment)

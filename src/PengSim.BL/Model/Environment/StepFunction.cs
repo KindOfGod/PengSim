@@ -17,7 +17,7 @@ namespace PengSim.BL.Model.Environment;
 /// Values are stored in hundredths, so the result is scaled by <see cref="IEnvironmentFunction.ValueScale"/>.
 /// Example: <c>new StepFunction(500, 2500, 300)</c> is 5.00 for steps 0 to 299 and 25.00 from step 300 on.
 /// </remarks>
-public sealed class StepFunction : IEnvironmentFunction
+public sealed record StepFunction : IEnvironmentFunction
 {
     private readonly int _beforeHundredths;
     private readonly int _afterHundredths;
@@ -27,7 +27,8 @@ public sealed class StepFunction : IEnvironmentFunction
     public EnvironmentFunctionKind Kind => EnvironmentFunctionKind.Step;
 
     /// <inheritdoc />
-    public IReadOnlyList<int> Coefficients { get; }
+    /// <remarks>Computed on each access, so record equality compares the fields, not a list reference.</remarks>
+    public IReadOnlyList<int> Coefficients => [_beforeHundredths, _afterHundredths, _switchStep];
 
     /// <summary>Creates a function that jumps from one value to another at <paramref name="switchStep"/>.</summary>
     /// <param name="beforeHundredths">The value before the switch, in hundredths of the variable's unit.</param>
@@ -41,7 +42,6 @@ public sealed class StepFunction : IEnvironmentFunction
         _beforeHundredths = beforeHundredths;
         _afterHundredths = afterHundredths;
         _switchStep = switchStep;
-        Coefficients = [beforeHundredths, afterHundredths, switchStep];
     }
 
     /// <inheritdoc />

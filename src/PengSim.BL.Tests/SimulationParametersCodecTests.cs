@@ -71,9 +71,9 @@ public sealed class SimulationParametersCodecTests
     {
         { new ConstantFunction(0), "0" },
         { new ConstantFunction(500), "0z1F4" },
-        { new ConstantFunction(-500), "0z-1F4" },
-        { new LinearFunction(-1000, 300, 500), "1z-3E8z12Cz1F4" },
-        { new SineFunction(-500, 300, 24, 0), "2z-1F4z12Cz18" },
+        { new ConstantFunction(-500), "0zn1F4" },
+        { new LinearFunction(-1000, 300, 500), "1zn3E8z12Cz1F4" },
+        { new SineFunction(-500, 300, 24, 0), "2zn1F4z12Cz18" },
         { new SineFunction(0, 300, 24, 6), "2z0z12Cz18z6" },
         { new StepFunction(500, 2500, 0), "3z1F4z9C4" },
     };
@@ -97,6 +97,15 @@ public sealed class SimulationParametersCodecTests
     }
 
     [Theory]
+    [MemberData(nameof(Parameters))]
+    public void Code_is_one_word_that_a_double_click_selects(SimulationParameters parameters)
+    {
+        var code = _codec.Encode(parameters);
+
+        Assert.All(code, character => Assert.True(char.IsAsciiLetterOrDigit(character), $"'{character}' splits the code."));
+    }
+
+    [Theory]
     [MemberData(nameof(EncodedTemperatures))]
     public void Environment_segment_holds_the_kind_and_coefficients_without_trailing_zeros(
         IEnvironmentFunction temperature, string expectedSegment)
@@ -109,7 +118,7 @@ public sealed class SimulationParametersCodecTests
     [Fact]
     public void Decode_fills_omitted_trailing_coefficients_with_zero()
     {
-        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "2z-1F4z12Cz18");
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "2zn1F4z12Cz18");
 
         var temperature = _codec.Decode(code).Temperature;
 
@@ -178,7 +187,9 @@ public sealed class SimulationParametersCodecTests
     [Theory]
     [InlineData("")]
     [InlineData("0z")]
-    [InlineData("0z-")]
+    [InlineData("0zn")]
+    [InlineData("0z-1F4")]
+    [InlineData("0zN1F4")]
     [InlineData("0zG")]
     [InlineData("0z+1")]
     public void Decode_rejects_an_environment_segment_that_is_not_hex(string segment)
@@ -192,7 +203,7 @@ public sealed class SimulationParametersCodecTests
     [InlineData("100z1")]
     [InlineData("0z80000000")]
     [InlineData("0zFFFFFE0C")]
-    [InlineData("0z-80000001")]
+    [InlineData("0zn80000001")]
     public void Decode_rejects_an_environment_number_that_does_not_fit(string segment)
     {
         var code = ReplaceSegment(_codec.Encode(ValidParameters), WindDirectionSegment, segment);
@@ -206,7 +217,7 @@ public sealed class SimulationParametersCodecTests
     [InlineData("2z0z12Cz1")]
     [InlineData("2z0z12Cz18z18")]
     [InlineData("1z0z1z0")]
-    [InlineData("3z0z1z-1")]
+    [InlineData("3z0z1zn1")]
     public void Decode_rejects_an_invalid_environment_function(string segment)
     {
         var code = ReplaceSegment(_codec.Encode(ValidParameters), WindDirectionSegment, segment);

@@ -12,8 +12,8 @@ namespace PengSim.BL.Serialization;
 /// population, distribution, seed, steps, wind direction, wind speed, and temperature.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// An environment segment holds the function kind followed by its coefficients, joined with
-/// <see cref="CoefficientDelimiter"/>. Coefficients are signed hex numbers with a leading <c>-</c> when
-/// negative, and trailing zero coefficients are left out. For example, <c>2z-1F4z12CzC</c> is a sine
+/// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
+/// when negative, and trailing zero coefficients are left out. For example, <c>2zn1F4z12CzC</c> is a sine
 /// with offset -5.00, amplitude 3.00, and a period of 12 steps.
 /// </remarks>
 public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory environmentFunctionFactory)
@@ -25,8 +25,11 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     /// <summary>Separates the kind and coefficients inside an environment segment. It is not a hex digit either.</summary>
     private const char CoefficientDelimiter = 'z';
 
-    /// <summary>Marks a negative coefficient.</summary>
-    private const char NegativeSign = '-';
+    /// <summary>
+    /// Marks a negative coefficient. It is a letter rather than <c>-</c>, so the whole code stays one word that a
+    /// double click selects, and it is not a hex digit or a delimiter, so it cannot be confused with either.
+    /// </summary>
+    private const char NegativeMarker = 'n';
 
     /// <summary>The number of segments in a valid code.</summary>
     private const int SegmentCount = 10;
@@ -126,7 +129,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     }
 
     /// <summary>
-    /// Writes a signed number as <c>-</c> plus the hex of its magnitude when negative, because
+    /// Writes a signed number as <see cref="NegativeMarker"/> plus the hex of its magnitude when negative, because
     /// hex formatting alone would write the two's complement, such as <c>FFFFFE0C</c> for -500.
     /// </summary>
     private static string SignedIntegerToHex(int value)
@@ -138,7 +141,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
 
         // Widening first keeps the magnitude of int.MinValue representable.
         var magnitude = (uint)-(long)value;
-        return NegativeSign + IntegerToHex(magnitude);
+        return NegativeMarker + IntegerToHex(magnitude);
     }
 
     /// <summary>Reads a hex segment written by <see cref="IntegerToHex{T}"/>.</summary>
@@ -157,7 +160,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     /// </remarks>
     private static int HexToSignedInteger(string segment)
     {
-        var isNegative = segment.StartsWith(NegativeSign);
+        var isNegative = segment.StartsWith(NegativeMarker);
         var magnitude = HexToInteger<uint>(isNegative ? segment[1..] : segment);
         return checked((int)(isNegative ? -(long)magnitude : magnitude));
     }

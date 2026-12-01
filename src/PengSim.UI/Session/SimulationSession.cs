@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Penguins;
 using PengSim.UI.Demo;
 using PengSim.UI.Map;
 using PengSim.UI.Rendering;
@@ -18,6 +19,8 @@ internal sealed class SimulationSession(
 {
     private const string ParametersName = "Custom simulation";
     private const string CodeName = "Simulation from code";
+    private const PenguinKind ParametersPenguinKind = PenguinKind.CenterApproaching;
+    private const PenguinKind CodePenguinKind = PenguinKind.CenterApproaching;
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Gets the parameters of the simulation the engine is running, which exists after a successful creation.</summary>
@@ -29,7 +32,7 @@ internal sealed class SimulationSession(
         var interactive = !Console.IsInputRedirected && !Console.IsOutputRedirected;
         if (!interactive)
         {
-            var creationTime = Measure(() => engine.CreateSimulation(DemoPreset.Parameters));
+            var creationTime = Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoPreset.PenguinType));
             var board = new HexFootprint(engine.Iterations[0].Map);
             Generate(RunMode.Fast, screen: null, creationTime);
             drawer.Show(engine.Iterations, board, DemoPreset.Name, codec.Encode(ActiveParameters));
@@ -98,7 +101,7 @@ internal sealed class SimulationSession(
                     ? (CodeName, codeTime)
                     : null;
             case MenuChoice.Demo:
-                return (DemoPreset.Name, Measure(() => engine.CreateSimulation(DemoPreset.Parameters)));
+                return (DemoPreset.Name, Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoPreset.PenguinType)));
             default:
                 throw new ArgumentOutOfRangeException(nameof(choice), choice, "Unknown menu entry.");
         }
@@ -109,7 +112,7 @@ internal sealed class SimulationSession(
     {
         try
         {
-            return Measure(() => engine.CreateSimulation(parameters));
+            return Measure(() => engine.CreateSimulation(parameters, ParametersPenguinKind));
         }
         catch (ArgumentException exception)
         {
@@ -137,7 +140,7 @@ internal sealed class SimulationSession(
             try
             {
                 var code = input.Trim();
-                return Measure(() => engine.CreateSimulation(code));
+                return Measure(() => engine.CreateSimulation(code, CodePenguinKind));
             }
             catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
             {

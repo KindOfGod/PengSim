@@ -340,3 +340,12 @@ Penguins moved in ID order in every step, so low IDs always got the first pick o
 - The `ISimulation.Step` and `ISimulationParameters.Seed` docs now describe the shuffle and the run-wide seed.
 - Placement draws the same sequence as before, so frame zero is unchanged. Later frames differ, so existing parameter codes replay differently from step 1 onward.
 - `PenguinDistributionSeed` was renamed to `Seed`, because it now seeds every random draw in a run, not only the placement. The code segment keeps its position, so existing parameter codes still decode.
+
+## Penguin kind chosen by the UI through a factory
+
+`Simulation` created every penguin with `new CenterApproachingPenguin(id)`, so the movement behavior was fixed inside the BL. Upcoming penguin kinds need the caller to choose.
+
+- New `PenguinKind` enum and `PenguinFactory` in `Model/Penguins`, with the `IPenguinFactory` contract. The factory is a global singleton (`PenguinFactory.Instance`, private constructor) and maps each kind to its penguin class.
+- `ISimulationEngine.CreateSimulation` (both overloads) and the `Simulation` constructors take a `PenguinKind`. `Simulation` creates all penguins of a run through the factory.
+- The UI injects the kind per menu entry: `SimulationSession` has one constant for parameter runs and one for code runs, and `DemoPreset.PenguinKind` serves the demo and the redirected overview. All three use `CenterApproaching` for now.
+- The kind is not part of `ISimulationParameters` or the parameter code. A code replays the same run only with the same kind. Random draws are unchanged, so existing codes replay as before.

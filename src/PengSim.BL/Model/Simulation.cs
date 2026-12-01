@@ -24,6 +24,9 @@ internal sealed class Simulation : ISimulation
     /// <summary>The penguin IDs in the order they move in the current step, reshuffled before each step.</summary>
     private readonly ushort[] _moveOrder;
 
+    /// <summary>The kind every penguin in this run is created as.</summary>
+    private readonly PenguinKind _penguinKind;
+
     /// <summary>The penguins by ID, starting at 1.</summary>
     private readonly Dictionary<ushort, IPenguin> _penguins = [];
 
@@ -46,13 +49,14 @@ internal sealed class Simulation : ISimulation
     public IReadOnlyDictionary<ushort, IPenguin> Penguins { get; }
 
     /// <summary>
-    /// Validates the parameters, creates the map, and places the penguins as frame zero.
-    /// Throws an <see cref="ArgumentException"/> when the parameters are invalid.
+    /// Validates the parameters, creates the map, and places penguins of <paramref name="penguinKind"/>
+    /// as frame zero. Throws an <see cref="ArgumentException"/> when the parameters are invalid.
     /// </summary>
-    public Simulation(ISimulationParameters parameters)
+    public Simulation(ISimulationParameters parameters, PenguinKind penguinKind)
     {
         parameters.Validate();
         Parameters = parameters;
+        _penguinKind = penguinKind;
         _map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
         _random = new Random(parameters.Seed);
         _moveOrder = new ushort[parameters.PenguinPopulation];
@@ -63,9 +67,9 @@ internal sealed class Simulation : ISimulation
         PlacePenguins();
     }
 
-    /// <summary>Decodes a parameter code and creates the simulation it describes, like <see cref="Simulation(ISimulationParameters)"/>.</summary>
-    public Simulation(string code)
-        : this(Codec.Decode(code))
+    /// <summary>Decodes a parameter code and creates the simulation it describes, like <see cref="Simulation(ISimulationParameters, PenguinKind)"/>.</summary>
+    public Simulation(string code, PenguinKind penguinKind)
+        : this(Codec.Decode(code), penguinKind)
     {
     }
 
@@ -152,7 +156,7 @@ internal sealed class Simulation : ISimulation
         }
 
         var id = (ushort)(_penguins.Count + 1);
-        _penguins.Add(id, new CenterApproachingPenguin(id));
+        _penguins.Add(id, PenguinFactory.Instance.Create(_penguinKind, id));
         _initialPositions.Add(position);
         _moveOrder[id - 1] = id;
     }

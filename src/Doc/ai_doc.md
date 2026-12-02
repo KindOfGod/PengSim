@@ -330,3 +330,22 @@ The old cube-coordinate rounding broke equal-distance ties in axis order. At L3 
 ## Enter opens analysis
 
 The completion screen offers Enter to open analysis, matching the key used to confirm simulation parameters and start a fast run. A remains a shortcut and Q exits from the summary.
+
+## Shuffled move order and one shared Random per run
+
+Penguins moved in ID order in every step, so low IDs always got the first pick of free cells. That bias is unrealistic.
+
+- `Simulation` now owns one `Random` field, seeded once from `ISimulationParameters.Seed`. All random draws in a run must use it so that a parameter code reproduces the whole run. Placement no longer creates its own local `Random`.
+- Before each step, `Step` shuffles a reused ID array in place with `Random.Shuffle`, then moves the penguins in that order. Positions are still written by ID, so frames keep consecutive ID order. Penguins that have not moved yet keep their old cell in the occupancy set.
+- The `ISimulation.Step` and `ISimulationParameters.Seed` docs now describe the shuffle and the run-wide seed.
+- Placement draws the same sequence as before, so frame zero is unchanged. Later frames differ, so existing parameter codes replay differently from step 1 onward.
+- `PenguinDistributionSeed` was renamed to `Seed`, because it now seeds every random draw in a run, not only the placement. The code segment keeps its position, so existing parameter codes still decode.
+
+## Penguin kind chosen by the UI through a factory
+
+`Simulation` created every penguin with `new CenterApproachingPenguin(id)`, so the movement behavior was fixed inside the BL. Upcoming penguin kinds need the caller to choose.
+
+- New `PenguinKind` enum and `PenguinFactory` in `Model/Penguins`, with the `IPenguinFactory` contract. The factory is a global singleton (`PenguinFactory.Instance`, private constructor) and maps each kind to its penguin class.
+- `ISimulationEngine.CreateSimulation` (both overloads) and the `Simulation` constructors take a `PenguinKind`. `Simulation` creates all penguins of a run through the factory.
+- The UI injects the kind per menu entry: `SimulationSession` has one constant for parameter runs and one for code runs, and `DemoPreset.PenguinKind` serves the demo and the redirected overview. All three use `CenterApproaching` for now.
+- The kind is not part of `ISimulationParameters` or the parameter code. A code replays the same run only with the same kind. Random draws are unchanged, so existing codes replay as before.

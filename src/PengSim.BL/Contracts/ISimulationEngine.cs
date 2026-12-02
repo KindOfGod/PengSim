@@ -1,3 +1,5 @@
+using PengSim.BL.Model.Penguins;
+
 namespace PengSim.BL.Contracts;
 
 /// <summary>Creates and advances the active simulation and exposes its recorded iterations.</summary>
@@ -22,20 +24,21 @@ public interface ISimulationEngine
     IReadOnlyDictionary<ushort, IPenguin> Penguins { get; }
 
     /// <summary>
-    /// Validates the parameters, places the penguins, and makes the new simulation current.
+    /// Validates the parameters, places penguins of <paramref name="penguinKind"/>, and makes the
+    /// new simulation current. The kind is not part of the parameters or their code.
     /// Throws an <see cref="ArgumentException"/> when the parameters are invalid.
     /// </summary>
     /// <returns>This engine, so calls can be chained.</returns>
-    ISimulationEngine CreateSimulation(ISimulationParameters parameters);
+    ISimulationEngine CreateSimulation(ISimulationParameters parameters, PenguinKind penguinKind);
 
     /// <summary>
     /// Decodes a code created by <see cref="ISimulationParametersCodec.Encode"/> and creates the
-    /// simulation it describes, like <see cref="CreateSimulation(ISimulationParameters)"/>.
+    /// simulation it describes, like <see cref="CreateSimulation(ISimulationParameters, PenguinKind)"/>.
     /// Throws a <see cref="FormatException"/>, <see cref="OverflowException"/>, or
     /// <see cref="ArgumentException"/> when the code is malformed or describes invalid parameters.
     /// </summary>
     /// <returns>This engine, so calls can be chained.</returns>
-    ISimulationEngine CreateSimulation(string code);
+    ISimulationEngine CreateSimulation(string code, PenguinKind penguinKind);
 
     /// <summary>
     /// Advances the active simulation by one step and appends its positions to <see cref="Iterations"/>.

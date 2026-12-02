@@ -1,13 +1,14 @@
 using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model;
+using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL;
 
 /// <inheritdoc />
 public sealed class SimulationEngine : ISimulationEngine
 {
-    /// <summary>The active run, or null before the first call to <see cref="CreateSimulation(ISimulationParameters)"/>.</summary>
+    /// <summary>The active run, or null before the first call to <see cref="CreateSimulation(ISimulationParameters, PenguinKind)"/>.</summary>
     private ISimulation? _simulation;
 
     /// <inheritdoc />
@@ -21,16 +22,16 @@ public sealed class SimulationEngine : ISimulationEngine
         _simulation?.Penguins ?? ReadOnlyDictionary<ushort, IPenguin>.Empty;
 
     /// <inheritdoc />
-    public ISimulationEngine CreateSimulation(ISimulationParameters parameters)
+    public ISimulationEngine CreateSimulation(ISimulationParameters parameters, PenguinKind penguinKind)
     {
-        _simulation = new Simulation(parameters);
+        _simulation = new Simulation(parameters, penguinKind);
         return this;
     }
 
     /// <inheritdoc />
-    public ISimulationEngine CreateSimulation(string code)
+    public ISimulationEngine CreateSimulation(string code, PenguinKind penguinKind)
     {
-        _simulation = new Simulation(code);
+        _simulation = new Simulation(code, penguinKind);
         return this;
     }
 

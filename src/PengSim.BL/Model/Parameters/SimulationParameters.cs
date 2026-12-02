@@ -23,7 +23,7 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinDistribution PenguinDistribution { get; init; }
 
     /// <inheritdoc />
-    public ushort PenguinDistributionSeed { get; init; }
+    public ushort Seed { get; init; }
 
     /// <inheritdoc />
     public required int SimulatedSteps { get; init; }

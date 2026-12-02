@@ -53,7 +53,7 @@ internal sealed class SimulationParameterForm : ISimulationParameterForm
             SideC = sideC,
             PenguinPopulation = population,
             PenguinDistribution = PenguinDistribution.Uniform,
-            PenguinDistributionSeed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
+            Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = steps,
             WindDirectionDegrees = windDirection,
             WindSpeedMetersPerSecond = windSpeed,

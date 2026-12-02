@@ -9,6 +9,12 @@ namespace PengSim.BL.Contracts;
 /// </remarks>
 public interface ISimulationParameters
 {
+    /// <summary>
+    /// The largest accepted <see cref="SimulatedSteps"/>. It keeps <see cref="Validate"/>, which evaluates the
+    /// environment functions at every step, fast and finite, and lies far above the planned 180,000 steps.
+    /// </summary>
+    const int MaxSimulatedSteps = 5_000_000;
+
     /// <summary>Gets the number of cells along the top and bottom sides.</summary>
     ushort SideA { get; }
 
@@ -27,17 +33,29 @@ public interface ISimulationParameters
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort Seed { get; }
 
-    /// <summary>Gets the number of steps to calculate after the initial placement. Should be at least 1.</summary>
+    /// <summary>
+    /// Gets the number of steps to calculate after the initial placement.
+    /// <see cref="Validate"/> rejects values outside [1, <see cref="MaxSimulatedSteps"/>].
+    /// </summary>
     int SimulatedSteps { get; }
 
-    /// <summary>Gets the direction the wind blows from, in degrees within [0, 360).</summary>
-    float WindDirectionDegrees { get; }
+    /// <summary>
+    /// Gets the direction the wind blows from over the steps, in degrees.
+    /// Values outside [0, 360) are wrapped into that range when evaluated.
+    /// </summary>
+    IEnvironmentFunction WindDirection { get; }
 
-    /// <summary>Gets the finite, non-negative wind speed in meters per second.</summary>
-    float WindSpeedMetersPerSecond { get; }
+    /// <summary>
+    /// Gets the wind speed over the steps, in meters per second.
+    /// <see cref="Validate"/> rejects values outside [0, 120] at any step.
+    /// </summary>
+    IEnvironmentFunction WindSpeed { get; }
 
-    /// <summary>Gets the finite air temperature in degrees Celsius.</summary>
-    float TemperatureCelsius { get; }
+    /// <summary>
+    /// Gets the air temperature over the steps, in degrees Celsius.
+    /// <see cref="Validate"/> rejects values outside [-90, 60] at any step.
+    /// </summary>
+    IEnvironmentFunction Temperature { get; }
 
     /// <summary>
     /// Throws an <see cref="ArgumentException"/> if the parameters cannot describe a

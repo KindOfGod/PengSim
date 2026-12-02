@@ -24,9 +24,14 @@ public interface ISimulationEngine
     IReadOnlyDictionary<ushort, IPenguin> Penguins { get; }
 
     /// <summary>
+    /// Gets the active run's weather, or null before a simulation is created. The weather is not stored,
+    /// so <see cref="IWeatherProvider.GetWeather"/> recomputes it for any iteration index.
+    /// </summary>
+    IWeatherProvider? Weather { get; }
+
+    /// <summary>
     /// Validates the parameters, places penguins of <paramref name="penguinKind"/>, and makes the
     /// new simulation current. The kind is not part of the parameters or their code.
-    /// Throws an <see cref="ArgumentException"/> when the parameters are invalid.
     /// </summary>
     /// <returns>This engine, so calls can be chained.</returns>
     ISimulationEngine CreateSimulation(ISimulationParameters parameters, PenguinKind penguinKind);

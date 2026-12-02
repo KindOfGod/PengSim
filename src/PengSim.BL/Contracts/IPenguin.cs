@@ -1,4 +1,5 @@
 using PengSim.BL.Model;
+using PengSim.BL.Model.Environment;
 
 namespace PengSim.BL.Contracts;
 
@@ -15,6 +16,8 @@ public interface IPenguin
     /// Returns the cell the penguin moves to from <paramref name="current"/>, or
     /// <paramref name="current"/> when it stays. <paramref name="occupied"/> holds the cells
     /// of all penguins at this point in the step, including <paramref name="current"/>.
+    /// <paramref name="weather"/> is the weather of this step, the same for every penguin in the step.
     /// </summary>
-    internal PenguinPosition Move(PenguinPosition current, IHexMap map, IReadOnlySet<PenguinPosition> occupied);
+    internal PenguinPosition Move(
+        PenguinPosition current, IHexMap map, IReadOnlySet<PenguinPosition> occupied, Weather weather);
 }

@@ -1,21 +1,35 @@
 using System.Globalization;
 using System.Numerics;
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Parameters;
 
 namespace PengSim.BL.Serialization;
 
 /// <inheritdoc />
 /// <remarks>
-/// The code holds ten segments joined with <see cref="Delimiter"/>, in this order: the three sides,
+/// The code holds ten segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
 /// population, distribution, seed, steps, wind direction, wind speed, and temperature.
-/// Whole numbers are written as hex numbers without leading zeros. Floats are written as
-/// the hex form of their 32-bit IEEE 754 bits, so they decode to exactly the same value.
+/// Whole numbers are written as uppercase hex numbers without leading zeros.
+/// An environment segment holds the function kind followed by its coefficients, joined with
+/// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
+/// when negative, and trailing zero coefficients are left out. For example, <c>2zn1F4z12CzC</c> is a sine
+/// with offset -5.00, amplitude 3.00, and a period of 12 steps.
 /// </remarks>
-public sealed class SimulationParametersCodec : ISimulationParametersCodec
+public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory environmentFunctionFactory)
+    : ISimulationParametersCodec
 {
     /// <summary>Separates the segments. It is not a hex digit, so it cannot appear inside a segment.</summary>
-    private const char Delimiter = 'y';
+    private const char SegmentDelimiter = 'y';
+
+    /// <summary>Separates the kind and coefficients inside an environment segment. It is not a hex digit either.</summary>
+    private const char CoefficientDelimiter = 'z';
+
+    /// <summary>
+    /// Marks a negative coefficient. It is a letter rather than <c>-</c>, so the whole code stays one word that a
+    /// double click selects, and it is not a hex digit or a delimiter, so it cannot be confused with either.
+    /// </summary>
+    private const char NegativeMarker = 'n';
 
     /// <summary>The number of segments in a valid code.</summary>
     private const int SegmentCount = 10;
@@ -32,23 +46,23 @@ public sealed class SimulationParametersCodec : ISimulationParametersCodec
             IntegerToHex((ushort)parameters.PenguinDistribution),
             IntegerToHex(parameters.Seed),
             IntegerToHex(parameters.SimulatedSteps),
-            FloatToHex(parameters.WindDirectionDegrees),
-            FloatToHex(parameters.WindSpeedMetersPerSecond),
-            FloatToHex(parameters.TemperatureCelsius),
+            EncodeEnvironmentFunction(parameters.WindDirection),
+            EncodeEnvironmentFunction(parameters.WindSpeed),
+            EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
-        return string.Join(Delimiter, segments);
+        return string.Join(SegmentDelimiter, segments);
     }
 
     /// <inheritdoc />
     /// <remarks>
-    /// Throws an <see cref="ArgumentException"/> when the segment count is wrong or the decoded
-    /// parameters are invalid, and a <see cref="FormatException"/> or <see cref="OverflowException"/>
-    /// when a segment is not a hex number that fits its field.
+    /// Throws an <see cref="ArgumentException"/> when the segment count is wrong, an environment function
+    /// is unknown or malformed, or the decoded parameters are invalid, and a <see cref="FormatException"/> or
+    /// <see cref="OverflowException"/> when a segment is not a hex number that fits its field.
     /// </remarks>
     public ISimulationParameters Decode(string code)
     {
-        var segments = code.Split(Delimiter);
+        var segments = code.Split(SegmentDelimiter);
         if (segments.Length != SegmentCount)
         {
             throw new ArgumentException(
@@ -64,13 +78,48 @@ public sealed class SimulationParametersCodec : ISimulationParametersCodec
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
             Seed = HexToInteger<ushort>(segments[5]),
             SimulatedSteps = HexToInteger<int>(segments[6]),
-            WindDirectionDegrees = HexToFloat(segments[7]),
-            WindSpeedMetersPerSecond = HexToFloat(segments[8]),
-            TemperatureCelsius = HexToFloat(segments[9]),
+            WindDirection = DecodeEnvironmentFunction(segments[7]),
+            WindSpeed = DecodeEnvironmentFunction(segments[8]),
+            Temperature = DecodeEnvironmentFunction(segments[9]),
         };
 
         parameters.Validate();
         return parameters;
+    }
+
+    /// <summary>Writes the kind and the coefficients without trailing zeros, for example <c>0z1F4</c> for a constant 5.00.</summary>
+    private static string EncodeEnvironmentFunction(IEnvironmentFunction function)
+    {
+        var coefficients = function.Coefficients;
+        var count = coefficients.Count;
+        while (count > 0 && coefficients[count - 1] == 0)
+        {
+            count--;
+        }
+
+        var parts = new string[count + 1];
+        parts[0] = IntegerToHex((byte)function.Kind);
+        for (var i = 0; i < count; i++)
+        {
+            parts[i + 1] = SignedIntegerToHex(coefficients[i]);
+        }
+
+        return string.Join(CoefficientDelimiter, parts);
+    }
+
+    /// <summary>Reads an environment segment written by <see cref="EncodeEnvironmentFunction"/>.</summary>
+    private IEnvironmentFunction DecodeEnvironmentFunction(string segment)
+    {
+        var parts = segment.Split(CoefficientDelimiter);
+        var kind = (EnvironmentFunctionKind)HexToInteger<byte>(parts[0]);
+
+        var coefficients = new int[parts.Length - 1];
+        for (var i = 0; i < coefficients.Length; i++)
+        {
+            coefficients[i] = HexToSignedInteger(parts[i + 1]);
+        }
+
+        return environmentFunctionFactory.Create(kind, coefficients);
     }
 
     /// <summary>Writes a whole number as an uppercase hex number without leading zeros.</summary>
@@ -79,10 +128,20 @@ public sealed class SimulationParametersCodec : ISimulationParametersCodec
         return value.ToString("X", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Writes the 32-bit IEEE 754 bits of a float as an uppercase hex number.</summary>
-    private static string FloatToHex(float value)
+    /// <summary>
+    /// Writes a signed number as <see cref="NegativeMarker"/> plus the hex of its magnitude when negative, because
+    /// hex formatting alone would write the two's complement, such as <c>FFFFFE0C</c> for -500.
+    /// </summary>
+    private static string SignedIntegerToHex(int value)
     {
-        return BitConverter.SingleToUInt32Bits(value).ToString("X", CultureInfo.InvariantCulture);
+        if (value >= 0)
+        {
+            return IntegerToHex(value);
+        }
+
+        // Widening first keeps the magnitude of int.MinValue representable.
+        var magnitude = (uint)-(long)value;
+        return NegativeMarker + IntegerToHex(magnitude);
     }
 
     /// <summary>Reads a hex segment written by <see cref="IntegerToHex{T}"/>.</summary>
@@ -91,10 +150,18 @@ public sealed class SimulationParametersCodec : ISimulationParametersCodec
         return T.Parse(segment, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Reads a hex segment written by <see cref="FloatToHex"/>.</summary>
-    private static float HexToFloat(string segment)
+    /// <summary>
+    /// Reads a signed hex number written by <see cref="SignedIntegerToHex"/>. Throws an
+    /// <see cref="OverflowException"/> when the value does not fit an <see cref="int"/>.
+    /// </summary>
+    /// <remarks>
+    /// The magnitude is read as unsigned, because <see cref="int"/> hex parsing would accept
+    /// two's complement and read <c>FFFFFE0C</c> as -500 instead of rejecting it.
+    /// </remarks>
+    private static int HexToSignedInteger(string segment)
     {
-        var bits = uint.Parse(segment, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
-        return BitConverter.UInt32BitsToSingle(bits);
+        var isNegative = segment.StartsWith(NegativeMarker);
+        var magnitude = HexToInteger<uint>(isNegative ? segment[1..] : segment);
+        return checked((int)(isNegative ? -(long)magnitude : magnitude));
     }
 }

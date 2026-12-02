@@ -47,7 +47,7 @@ internal sealed class SessionScreen : ISessionScreen
         }
     }
 
-    public string? ReadLine(string title, string label, string initialText, string? error)
+    public string? ReadLine(string title, IReadOnlyList<string> entered, string label, string initialText, string? error)
     {
         var text = new StringBuilder(initialText);
         var shownError = error;
@@ -55,7 +55,7 @@ internal sealed class SessionScreen : ISessionScreen
         {
             var currentText = text.ToString();
             var currentError = shownError;
-            var key = ReadKey(() => DrawInput(title, label, currentText, currentError));
+            var key = ReadKey(() => DrawInput(title, entered, label, currentText, currentError));
             switch (key.Key)
             {
                 case ConsoleKey.Enter:
@@ -156,18 +156,29 @@ internal sealed class SessionScreen : ISessionScreen
             ("[Q] Quit", Normal));
     }
 
-    private void DrawInput(string title, string label, string text, string? error)
+    private void DrawInput(string title, IReadOnlyList<string> entered, string label, string text, string? error)
     {
+        var contentWidth = PanelContentWidth();
+
         // Keep the end of long input visible, which is where the cursor is.
-        var visibleWidth = MaxPanelWidth - PanelPadding - 3;
+        // At least two characters, so the slice below stays valid in a very narrow terminal.
+        var visibleWidth = Math.Max(2, contentWidth - 3);
         var visibleText = text.Length > visibleWidth ? "…" + text[^(visibleWidth - 1)..] : text;
-        var errorLines = error is null ? [""] : WrapText(error, MaxPanelWidth - PanelPadding);
-        var lines = new List<(string Text, uint Color)>
+        var errorLines = error is null ? [""] : WrapText(error, contentWidth);
+        var lines = new List<(string Text, uint Color)>();
+        foreach (var answer in entered)
         {
-            (label, Normal),
-            ($"> {visibleText}_", Accent),
-            ("", Normal),
-        };
+            lines.AddRange(WrapText(answer, contentWidth).Select(line => (line, Muted)));
+        }
+
+        if (entered.Count > 0)
+        {
+            lines.Add(("", Normal));
+        }
+
+        lines.AddRange(WrapText(label, contentWidth).Select(line => (line, Normal)));
+        lines.Add(($"> {visibleText}_", Accent));
+        lines.Add(("", Normal));
         lines.AddRange(errorLines.Select(line => (line, ErrorColor)));
         lines.Add(("[Enter] Confirm    [Esc] Back", Muted));
         Draw(title, lines.ToArray());
@@ -229,6 +240,15 @@ internal sealed class SessionScreen : ISessionScreen
 
             Thread.Sleep(InputPollMilliseconds);
         }
+    }
+
+    /// <summary>
+    /// Returns how many characters fit on one line inside the panel at the current terminal width,
+    /// matching the panel width that <see cref="Draw"/> uses.
+    /// </summary>
+    private static int PanelContentWidth()
+    {
+        return Math.Min(MaxPanelWidth, Console.WindowWidth - 2) - PanelPadding;
     }
 
     private static List<string> WrapText(string text, int width)

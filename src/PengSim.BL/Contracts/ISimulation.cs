@@ -13,7 +13,14 @@ internal interface ISimulation
     IReadOnlyDictionary<ushort, IPenguin> Penguins { get; }
 
     /// <summary>
-    /// Moves each penguin once and records the resulting positions as a new frame. The move
+    /// Gets the weather of this run. <see cref="Step"/> uses it for each new frame, and callers can
+    /// recompute the weather of any frame from it, because the weather itself is not stored.
+    /// </summary>
+    IWeatherProvider Weather { get; }
+
+    /// <summary>
+    /// Evaluates the weather for the new frame once, moves each penguin once with that weather,
+    /// and records the resulting positions as a new frame. The weather is not stored. The move
     /// order is reshuffled with the run's seed before each step, so no penguin always gets
     /// the first pick of the free cells, and the same parameters still give the same run.
     /// </summary>

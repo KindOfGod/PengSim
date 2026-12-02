@@ -27,6 +27,10 @@ internal sealed class SimulationSession(
     private ISimulationParameters ActiveParameters =>
         engine.Parameters ?? throw new InvalidOperationException("No simulation was created yet.");
 
+    /// <summary>Gets the weather of the simulation the engine is running, which exists after a successful creation.</summary>
+    private IWeatherProvider ActiveWeather =>
+        engine.Weather ?? throw new InvalidOperationException("No simulation was created yet.");
+
     public void Run()
     {
         var interactive = !Console.IsInputRedirected && !Console.IsOutputRedirected;
@@ -35,7 +39,7 @@ internal sealed class SimulationSession(
             var creationTime = Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoPreset.PenguinType));
             var board = new HexFootprint(engine.Iterations[0].Map);
             Generate(RunMode.Fast, screen: null, creationTime);
-            drawer.Show(engine.Iterations, board, DemoPreset.Name, codec.Encode(ActiveParameters));
+            drawer.Show(engine.Iterations, ActiveWeather, board, DemoPreset.Name, codec.Encode(ActiveParameters));
             return;
         }
 
@@ -75,7 +79,7 @@ internal sealed class SimulationSession(
             var simulationCode = codec.Encode(ActiveParameters);
             if (screen.WaitForAnalysis(result))
             {
-                drawer.Show(engine.Iterations, board, name, simulationCode);
+                drawer.Show(engine.Iterations, ActiveWeather, board, name, simulationCode);
             }
             return simulationCode;
         }
@@ -131,7 +135,7 @@ internal sealed class SimulationSession(
         string? error = null;
         while (true)
         {
-            var input = screen.ReadLine(CodeName, "Paste the simulation code", text, error);
+            var input = screen.ReadLine(CodeName, [], "Paste the simulation code", text, error);
             if (input is null)
             {
                 return null;

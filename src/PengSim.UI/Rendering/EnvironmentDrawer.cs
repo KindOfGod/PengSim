@@ -27,7 +27,12 @@ internal sealed class EnvironmentDrawer(
     private const int RedirectedOutputWidth = 101;
     private const int RedirectedOutputHeight = 35;
 
-    public void Show(IReadOnlyList<ISimulationStep> frames, HexFootprint footprint, string simulationName, string parameterCode)
+    public void Show(
+        IReadOnlyList<ISimulationStep> frames,
+        IWeatherProvider weather,
+        HexFootprint footprint,
+        string simulationName,
+        string parameterCode)
     {
         var iteration = 0;
         var speed = 0;
@@ -48,7 +53,8 @@ internal sealed class EnvironmentDrawer(
         {
             var preparing = Timestamp();
             var rows = frameRenderer.RenderRows(footprint, heatmap, camera,
-                simulationName, parameterCode, iteration, frames.Count - 1, speed, layout, ansi: presenter is not null);
+                simulationName, parameterCode, iteration, frames.Count - 1, weather.GetWeather(iteration),
+                speed, layout, ansi: presenter is not null);
             var ready = Timestamp();
             if (presenter is null)
             {

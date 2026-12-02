@@ -1,4 +1,5 @@
 using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Contracts;
 
@@ -29,6 +30,12 @@ public interface ISimulationParameters
 
     /// <summary>Gets how penguins are spread across the map before the first iteration.</summary>
     PenguinDistribution PenguinDistribution { get; }
+
+    /// <summary>
+    /// Gets the movement behavior and logged state of every penguin in the run.
+    /// <see cref="Validate"/> rejects values that are not defined in <see cref="Model.Penguins.PenguinKind"/>.
+    /// </summary>
+    PenguinKind PenguinKind { get; }
 
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort Seed { get; }

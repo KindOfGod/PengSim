@@ -1,4 +1,4 @@
-using PengSim.BL.Model.Penguins;
+using PengSim.BL.Model.Logger;
 
 namespace PengSim.BL.Contracts;
 
@@ -30,20 +30,25 @@ public interface ISimulationEngine
     IWeatherProvider? Weather { get; }
 
     /// <summary>
-    /// Validates the parameters, places penguins of <paramref name="penguinKind"/>, and makes the
-    /// new simulation current. The kind is not part of the parameters or their code.
+    /// Validates the parameters, places penguins of <see cref="ISimulationParameters.PenguinKind"/>, and makes
+    /// the new simulation current. The previous run is disposed, so its state log is completely written.
+    /// <paramref name="loggingKind"/> selects the file format the new run logs to, or
+    /// <see cref="LoggingKind.None"/> for no log. Only steps that are a multiple of <paramref name="logInterval"/>
+    /// and the last step are logged, so 1 logs every step and 10 logs steps 0, 10, 20, and so on, plus the
+    /// last step. Neither is part of the parameters or their code. Throws an
+    /// <see cref="ArgumentOutOfRangeException"/> when <paramref name="logInterval"/> is less than 1.
     /// </summary>
     /// <returns>This engine, so calls can be chained.</returns>
-    ISimulationEngine CreateSimulation(ISimulationParameters parameters, PenguinKind penguinKind);
+    ISimulationEngine CreateSimulation(ISimulationParameters parameters, LoggingKind loggingKind, int logInterval);
 
     /// <summary>
     /// Decodes a code created by <see cref="ISimulationParametersCodec.Encode"/> and creates the
-    /// simulation it describes, like <see cref="CreateSimulation(ISimulationParameters, PenguinKind)"/>.
+    /// simulation it describes, like <see cref="CreateSimulation(ISimulationParameters, LoggingKind, int)"/>.
     /// Throws a <see cref="FormatException"/>, <see cref="OverflowException"/>, or
     /// <see cref="ArgumentException"/> when the code is malformed or describes invalid parameters.
     /// </summary>
     /// <returns>This engine, so calls can be chained.</returns>
-    ISimulationEngine CreateSimulation(string code, PenguinKind penguinKind);
+    ISimulationEngine CreateSimulation(string code, LoggingKind loggingKind, int logInterval);
 
     /// <summary>
     /// Advances the active simulation by one step and appends its positions to <see cref="Iterations"/>.

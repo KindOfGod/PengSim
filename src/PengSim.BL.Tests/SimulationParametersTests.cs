@@ -1,6 +1,7 @@
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Tests;
 
@@ -15,6 +16,7 @@ public sealed class SimulationParametersTests
         SideC = 3,
         PenguinPopulation = 5,
         PenguinDistribution = PenguinDistribution.Uniform,
+        PenguinKind = PenguinKind.CenterApproaching,
         Seed = 1,
         SimulatedSteps = 10,
         WindDirection = new ConstantFunction(9000),
@@ -31,6 +33,7 @@ public sealed class SimulationParametersTests
         ValidParameters with { PenguinPopulation = 0 },
         ValidParameters with { PenguinPopulation = CellsOfHexWithSideThree + 1 },
         ValidParameters with { PenguinDistribution = (PenguinDistribution)1 },
+        ValidParameters with { PenguinKind = (PenguinKind)255 },
         ValidParameters with { SimulatedSteps = 0 },
         ValidParameters with { SimulatedSteps = ISimulationParameters.MaxSimulatedSteps + 1 },
         ValidParameters with { SimulatedSteps = int.MaxValue },

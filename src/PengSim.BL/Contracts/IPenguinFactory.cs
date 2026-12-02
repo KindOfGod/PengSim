@@ -3,7 +3,7 @@ using PengSim.BL.Model.Penguins;
 namespace PengSim.BL.Contracts;
 
 /// <summary>Creates penguins of a requested kind.</summary>
-internal interface IPenguinFactory
+public interface IPenguinFactory
 {
     /// <summary>
     /// Creates a penguin of <paramref name="kind"/> with the given ID, starting at 1.

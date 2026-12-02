@@ -9,10 +9,19 @@ public sealed class CenterApproachingPenguin : IPenguin
     /// <inheritdoc />
     public ushort Id { get; }
 
+    /// <inheritdoc />
+    /// <remarks>This kind has no state, so it logs no columns.</remarks>
+    public IReadOnlyList<string> StateColumns => [];
+
     /// <summary>Creates a penguin with the given ID, starting at 1.</summary>
     internal CenterApproachingPenguin(ushort id)
     {
         Id = id;
+    }
+
+    /// <inheritdoc />
+    void ILoggable.WriteState(Span<double> values)
+    {
     }
 
     /// <inheritdoc />

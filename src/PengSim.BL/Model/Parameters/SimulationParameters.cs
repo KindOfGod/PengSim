@@ -1,4 +1,5 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Model.Parameters;
 
@@ -33,6 +34,9 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinDistribution PenguinDistribution { get; init; }
 
     /// <inheritdoc />
+    public required PenguinKind PenguinKind { get; init; }
+
+    /// <inheritdoc />
     public ushort Seed { get; init; }
 
     /// <inheritdoc />
@@ -64,6 +68,12 @@ public sealed record SimulationParameters : ISimulationParameters
             throw new ArgumentOutOfRangeException(
                 nameof(PenguinDistribution), PenguinDistribution, "Unknown distribution.");
         }
+
+        if (!Enum.IsDefined(PenguinKind))
+        {
+            throw new ArgumentOutOfRangeException(nameof(PenguinKind), PenguinKind, "Unknown penguin kind.");
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SimulatedSteps, ISimulationParameters.MaxSimulatedSteps);
 

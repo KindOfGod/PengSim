@@ -59,7 +59,7 @@ The **main map** shows the area you are looking at. The **minimap** shows the wh
 
 ## Simulation storage and limits
 
-A run is described by `ISimulationParameters`: three hexagon side lengths A, B and C, the penguin population, distribution and seed, the number of steps, wind and temperature. `IHexMap` holds the map built from the sides and does all hex geometry: the inside check, neighbors, distances, the center cell, and random cells. `ISimulationParametersCodec` turns parameters into a short code and back. The code is hex numbers separated by `y`, with floats stored by their raw bits, so decoding gives back exactly the same values.
+A run is described by `ISimulationParameters`: three hexagon side lengths A, B and C, the penguin population, distribution, kind and seed, the number of steps, wind and temperature. `IHexMap` holds the map built from the sides and does all hex geometry: the inside check, neighbors, distances, the center cell, and random cells. `ISimulationParametersCodec` turns parameters into a short code and back. The code is hex numbers separated by `y`, with floats stored by their raw bits, so decoding gives back exactly the same values.
 
 Positions use axial hex coordinates with the origin (0, 0) at the hexagon's bottom-left corner. **R** is the row, counted upward from the bottom side. **Q** is the top-left-to-bottom-right diagonal, counted to the right from the lower-left side. Neighbors differ by (±1, 0), (0, ±1) or ±(1, 1). A cell is on the map when 0 ≤ R ≤ B + C − 2, 0 ≤ Q ≤ A + C − 2, and −(A − 1) ≤ R − Q ≤ B − 1, so coordinates are never negative.
 

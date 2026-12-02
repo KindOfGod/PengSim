@@ -12,3 +12,9 @@
 
 # Rider per-user settings
 *.DotSettings.user
+
+# Simulation state logs
+logs/
+
+# Python environment
+.venv

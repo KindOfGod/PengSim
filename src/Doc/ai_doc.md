@@ -407,3 +407,15 @@ Runs can log every penguin's state per step to a file, for analysis outside the 
 ## Placeholder penguin removed
 
 `DumbThermoPenguin`, its `PenguinKind.DumbThermo` entry, and its tests were removed. It only served to test the state log with a kind that has state columns. With it, the `Random.Shared` exception to the reproducibility rule is gone, and every run replays from its code again. Codes with penguin kind 1 are now rejected as an unknown kind. `CenterApproaching` logs no state columns, so until a real kind with state exists, logs hold only the base columns. `InternalsVisibleTo` for the test project was removed with the tests that needed it.
+
+## Penguin start distributions as strategies
+
+- Placement now draws its cells from an `IPenguinDistribution` instead of calling `IHexMap.GetRandomPosition` directly. Choosing where penguins tend to start is not map geometry, so it does not belong in `HexMap`; each distribution is its own class in `Model/Distributions`. `GetRandomPosition` stays on the map as a geometry primitive.
+- `PenguinDistribution` gained `Cluster` (value 1). `PenguinDistributionFactory` (singleton in `SimulationModule`, behind `IPenguinDistributionFactory`) creates the matching class from the kind, the map, and the run's random source. Distributions that need randomness take the `Random` in their constructor, so `Sample()` has no parameters.
+- `SimulationEngine.CreateRun` now validates the parameters, creates the `HexMap` and the run's `Random` seeded from the parameters, creates the distribution, and hands all three to `Simulation`. The engine builds them because the distribution needs the map and the random source before the run exists. `Simulation` keeps the same `Random` in `_random`, so placement and the move order still draw from one shared source in the same order. `Simulation` no longer validates on its own; it expects validated parameters.
+- `UniformDistribution.Sample` calls `map.GetRandomPosition(random)`, so uniform runs draw exactly as before and existing codes replay unchanged. `ClusterDistribution` sorts every map cell by distance to (m/2, m/2), with m = min(MaxQ, MaxR), and hands them out closest first. It draws nothing from the run's `Random`, so it never repeats a cell and placement never rejects.
+- `Normal` and `MultiCluster` were dropped again before they were implemented, to keep the scope to `Uniform` and `Cluster`. `Cluster` therefore has value 1 instead of 2.
+- The `PenguinDistribution` enum moved to `Model/Distributions` (namespace `PengSim.BL.Model.Distributions`) next to its strategies, and `SimulationParameters` moved to `Model` (namespace `PengSim.BL.Model`). The empty `Model/Parameters` folder is gone, so folders and namespaces match again.
+- Tests that used distribution 1 as an unknown value now use 255 (`FF` in the codec test).
+- `SimulationParameterForm` asks for the start distribution as field 5 of 11, by number or name, right after the population. The penguin kind and the distribution share one generic prompt, `AskChoice<TEnum>`, that lists the enum's values, so new distributions or kinds appear without changing the form.
+

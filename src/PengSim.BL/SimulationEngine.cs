@@ -12,10 +12,12 @@ namespace PengSim.BL;
 /// </remarks>
 /// <param name="codec">Decodes the parameter codes passed to <see cref="CreateSimulation(string, LoggingKind, int)"/>.</param>
 /// <param name="penguinFactory">Creates the penguins of each new run.</param>
+/// <param name="distributionFactory">Creates the start distribution of each new run.</param>
 /// <param name="loggerFactory">Creates the logger of each new run.</param>
 public sealed class SimulationEngine(
     ISimulationParametersCodec codec,
     IPenguinFactory penguinFactory,
+    IPenguinDistributionFactory distributionFactory,
     ISimulationLoggerFactory loggerFactory) : ISimulationEngine, IDisposable
 {
     /// <summary>The active run, or null before the first call to <see cref="CreateSimulation(ISimulationParameters, LoggingKind, int)"/>.</summary>
@@ -37,15 +39,14 @@ public sealed class SimulationEngine(
     /// <inheritdoc />
     public ISimulationEngine CreateSimulation(ISimulationParameters parameters, LoggingKind loggingKind, int logInterval)
     {
-        ReplaceSimulation(new Simulation(parameters, penguinFactory, loggerFactory, loggingKind, logInterval));
+        ReplaceSimulation(CreateRun(parameters, loggingKind, logInterval));
         return this;
     }
 
     /// <inheritdoc />
     public ISimulationEngine CreateSimulation(string code, LoggingKind loggingKind, int logInterval)
     {
-        ReplaceSimulation(
-            new Simulation(codec.Decode(code), penguinFactory, loggerFactory, loggingKind, logInterval));
+        ReplaceSimulation(CreateRun(codec.Decode(code), loggingKind, logInterval));
         return this;
     }
 
@@ -66,6 +67,22 @@ public sealed class SimulationEngine(
     {
         _simulation?.Dispose();
         _simulation = null;
+    }
+
+    /// <summary>
+    /// Validates the parameters, then creates the run's map, its shared random source seeded from the parameters,
+    /// and its start distribution, and hands them to a new run. Throws an <see cref="ArgumentException"/> when the
+    /// parameters are invalid or <paramref name="logInterval"/> is less than 1.
+    /// </summary>
+    private Simulation CreateRun(ISimulationParameters parameters, LoggingKind loggingKind, int logInterval)
+    {
+        parameters.Validate();
+        ArgumentOutOfRangeException.ThrowIfLessThan(logInterval, 1);
+        var map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
+        var random = new Random(parameters.Seed);
+        var distribution = distributionFactory.Create(parameters.PenguinDistribution, map, random);
+        return new Simulation(
+            parameters, map, random, distribution, penguinFactory, loggerFactory, loggingKind, logInterval);
     }
 
     /// <summary>

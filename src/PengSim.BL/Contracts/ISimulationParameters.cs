@@ -1,4 +1,4 @@
-using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Contracts;

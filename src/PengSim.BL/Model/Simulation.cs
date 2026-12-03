@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Logger;
-using PengSim.BL.Model.Parameters;
 
 namespace PengSim.BL.Model;
 
@@ -20,6 +19,9 @@ internal sealed class Simulation : ISimulation
 
     /// <summary>The penguin IDs in the order they move in the current step, reshuffled before each step.</summary>
     private readonly ushort[] _moveOrder;
+
+    /// <summary>Draws the start cells of this run's penguins from <see cref="_random"/>.</summary>
+    private readonly IPenguinDistribution _distribution;
 
     /// <summary>Creates the penguins of this run during placement.</summary>
     private readonly IPenguinFactory _penguinFactory;
@@ -55,27 +57,29 @@ internal sealed class Simulation : ISimulation
     public IWeatherProvider Weather { get; }
 
     /// <summary>
-    /// Validates the parameters, creates the map, and places penguins of the parameters' kind, created by
-    /// <paramref name="penguinFactory"/>, as frame zero. Then creates the run's logger of
+    /// Places penguins of the parameters' kind, created by <paramref name="penguinFactory"/>, on cells drawn from
+    /// <paramref name="distribution"/>, as frame zero. Then creates the run's logger of
     /// <paramref name="loggingKind"/> through <paramref name="loggerFactory"/> and logs frame zero as step 0.
     /// Later steps are logged when they are a multiple of <paramref name="logInterval"/> or the last step.
-    /// Throws an <see cref="ArgumentException"/> when the parameters are invalid or
-    /// <paramref name="logInterval"/> is less than 1.
+    /// Expects validated parameters, a map of their sides, a random source seeded from their seed that
+    /// <paramref name="distribution"/> also draws from, and a <paramref name="logInterval"/> of at least 1.
     /// </summary>
     public Simulation(
         ISimulationParameters parameters,
+        IHexMap map,
+        Random random,
+        IPenguinDistribution distribution,
         IPenguinFactory penguinFactory,
         ISimulationLoggerFactory loggerFactory,
         LoggingKind loggingKind,
         int logInterval)
     {
-        parameters.Validate();
-        ArgumentOutOfRangeException.ThrowIfLessThan(logInterval, 1);
         Parameters = parameters;
         _logInterval = logInterval;
         _penguinFactory = penguinFactory;
-        _map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
-        _random = new Random(parameters.Seed);
+        _map = map;
+        _random = random;
+        _distribution = distribution;
         _moveOrder = new ushort[parameters.PenguinPopulation];
         Weather = new WeatherProvider(parameters.WindDirection, parameters.WindSpeed, parameters.Temperature);
 
@@ -149,19 +153,14 @@ internal sealed class Simulation : ISimulation
     }
 
     /// <summary>
-    /// Brute-force placement: draws seeded random cells on the map and keeps those
+    /// Brute-force placement: draws cells from the run's distribution and keeps those
     /// that are still empty, until the population is placed.
     /// </summary>
     private void PlacePenguins()
     {
-        if (Parameters.PenguinDistribution != PenguinDistribution.Uniform)
-        {
-            throw new NotSupportedException($"Distribution {Parameters.PenguinDistribution} is not implemented.");
-        }
-
         while (_penguins.Count < Parameters.PenguinPopulation)
         {
-            var position = _map.GetRandomPosition(_random);
+            var position = _distribution.Sample();
             if (!_occupiedCells.Add(position))
             {
                 continue;

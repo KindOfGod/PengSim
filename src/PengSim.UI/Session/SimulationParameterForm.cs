@@ -1,8 +1,8 @@
 using System.Numerics;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Logger;
-using PengSim.BL.Model.Parameters;
 using PengSim.BL.Model.Penguins;
 
 namespace PengSim.UI.Session;
@@ -14,10 +14,9 @@ namespace PengSim.UI.Session;
 /// computed from those answers.
 /// Wind direction, wind speed, and temperature are each asked as a function of the step,
 /// one field each, through <see cref="IEnvironmentFunctionForm"/>.
-/// The penguin kind is asked by number or name, such as "0" or "centerapproaching".
+/// The start distribution and the penguin kind are asked by number or name, such as "1" or "cluster".
 /// The last field asks how the run is logged and, with a log, every how many steps; both are returned next
 /// to the parameters, not inside them.
-/// Only the uniform distribution exists, so the form does not ask for it.
 /// The placement seed is chosen at random; the parameter code shown in the
 /// analysis view keeps it, so a run can still be reproduced.
 /// </remarks>
@@ -26,7 +25,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
     : ISimulationParameterForm
 {
     private const string Title = "Simulation from parameters";
-    private const int FieldCount = 10;
+    private const int FieldCount = 11;
 
     // The largest coordinates are A + C - 2 and B + C - 2, and both must fit in a ushort.
     private const int MaxSideSum = ushort.MaxValue + 2;
@@ -51,12 +50,13 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         var maxPopulation = (ushort)Math.Min(ushort.MaxValue, map.CellCount);
 
         if (AskCount(screen, entered, 4, "Number of penguins", maxPopulation) is not { } population
-            || AskPenguinKind(screen, entered, 5) is not { } penguinKind
-            || AskCount(screen, entered, 6, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
-            || ReadEnvironment(screen, entered, 7, WindDirection, steps) is not { } windDirection
-            || ReadEnvironment(screen, entered, 8, WindSpeed, steps) is not { } windSpeed
-            || ReadEnvironment(screen, entered, 9, Temperature, steps) is not { } temperature
-            || FormPrompt.AskLogging(screen, FieldTitle(10), entered, steps) is not (var loggingKind, var logInterval))
+            || AskChoice<PenguinDistribution>(screen, entered, 5, "Start distribution") is not { } distribution
+            || AskChoice<PenguinKind>(screen, entered, 6, "Penguin kind") is not { } penguinKind
+            || AskCount(screen, entered, 7, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
+            || ReadEnvironment(screen, entered, 8, WindDirection, steps) is not { } windDirection
+            || ReadEnvironment(screen, entered, 9, WindSpeed, steps) is not { } windSpeed
+            || ReadEnvironment(screen, entered, 10, Temperature, steps) is not { } temperature
+            || FormPrompt.AskLogging(screen, FieldTitle(11), entered, steps) is not (var loggingKind, var logInterval))
         {
             return null;
         }
@@ -67,7 +67,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
             SideB = sideB,
             SideC = sideC,
             PenguinPopulation = population,
-            PenguinDistribution = PenguinDistribution.Uniform,
+            PenguinDistribution = distribution,
             PenguinKind = penguinKind,
             Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = steps,
@@ -101,21 +101,22 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
     }
 
     /// <summary>
-    /// Asks for the penguin kind as field <paramref name="fieldNumber"/>, by number or name, and adds the
-    /// answer to <paramref name="entered"/>. The choices are listed from <see cref="PenguinKind"/>, so a new
-    /// kind appears without changing the form.
+    /// Asks for one value of <typeparamref name="TEnum"/> as field <paramref name="fieldNumber"/>, by number or
+    /// name, and adds the answer to <paramref name="entered"/>. The choices are listed from the enum, so a new
+    /// value appears without changing the form.
     /// </summary>
-    private static PenguinKind? AskPenguinKind(ISessionScreen screen, List<string> entered, int fieldNumber)
+    private static TEnum? AskChoice<TEnum>(ISessionScreen screen, List<string> entered, int fieldNumber, string label)
+        where TEnum : struct, Enum
     {
-        var choices = string.Join(", ", Enum.GetValues<PenguinKind>().Select(kind => $"{(int)kind} {kind}"));
-        var kind = FormPrompt.AskParsed(screen, FieldTitle(fieldNumber), entered, $"Penguin kind: {choices}",
-            ParsePenguinKind, "Enter the number or name of a listed penguin kind.");
-        if (kind is { } answer)
+        var choices = string.Join(", ", Enum.GetValues<TEnum>().Select(value => $"{Convert.ToInt32(value)} {value}"));
+        var choice = FormPrompt.AskParsed(screen, FieldTitle(fieldNumber), entered, $"{label}: {choices}",
+            ParseChoice<TEnum>, "Enter the number or name of a listed choice.");
+        if (choice is { } answer)
         {
-            entered.Add($"Penguin kind: {answer}");
+            entered.Add($"{label}: {answer}");
         }
 
-        return kind;
+        return choice;
     }
 
     /// <summary>
@@ -134,12 +135,13 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         return function;
     }
 
-    /// <summary>Parses a penguin kind by number or name, ignoring case, or returns null for an unknown kind.</summary>
-    private static PenguinKind? ParsePenguinKind(string input)
+    /// <summary>Parses an enum value by number or name, ignoring case, or returns null for an unknown value.</summary>
+    private static TEnum? ParseChoice<TEnum>(string input)
+        where TEnum : struct, Enum
     {
-        if (Enum.TryParse<PenguinKind>(input, ignoreCase: true, out var kind) && Enum.IsDefined(kind))
+        if (Enum.TryParse<TEnum>(input, ignoreCase: true, out var value) && Enum.IsDefined(value))
         {
-            return kind;
+            return value;
         }
 
         return null;

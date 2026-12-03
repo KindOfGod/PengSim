@@ -1,7 +1,8 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Penguins;
 
-namespace PengSim.BL.Model.Parameters;
+namespace PengSim.BL.Model;
 
 /// <summary>Immutable simulation parameters, entered in the UI or decoded from a parameter code.</summary>
 public sealed record SimulationParameters : ISimulationParameters

@@ -1,7 +1,8 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Logger;
-using PengSim.BL.Model.Parameters;
 using PengSim.BL.Model.Penguins;
 using PengSim.BL.Serialization;
 
@@ -54,6 +55,7 @@ public sealed class SimulationEngineTests
         return new SimulationEngine(
             new SimulationParametersCodec(new EnvironmentFunctionFactory()),
             new PenguinFactory(),
+            new PenguinDistributionFactory(),
             new LoggerFactory());
     }
 }

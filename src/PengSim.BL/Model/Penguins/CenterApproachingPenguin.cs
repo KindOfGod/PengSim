@@ -4,46 +4,42 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>A penguin that steps toward the center of the map whenever a closer cell is free.</summary>
-public sealed class CenterApproachingPenguin : IPenguin
+public sealed class CenterApproachingPenguin : Penguin
 {
-    /// <inheritdoc />
-    public ushort Id { get; }
-
-    /// <summary>Creates a penguin with the given ID, starting at 1.</summary>
-    internal CenterApproachingPenguin(ushort id)
+    internal CenterApproachingPenguin(ushort id) : base(id)
     {
-        Id = id;
     }
 
-    /// <inheritdoc />
-    /// <remarks>The demo rule does not react to the weather yet.</remarks>
-    PenguinPosition IPenguin.Move(
-        PenguinPosition current, IHexMap map, IReadOnlySet<PenguinPosition> occupied, Weather weather)
+    private protected override DesiredMoves RankMoves(ISimulationStep start, Weather weather)
     {
+        return RankMovesTowardCenterForDemo(start.Positions[Id - 1], start.Map);
+    }
+
+    private static DesiredMoves RankMovesTowardCenterForDemo(PenguinPosition current, IHexMap map)
+    {
+        Span<PenguinPosition> cells = stackalloc PenguinPosition[7];
+        var count = map.GetNeighbors(current, cells[..6]);
+        cells[count++] = current;
+
         var center = map.Center;
-        var stepsToCenter = map.Distance(current, center);
-        var destination = current;
-        var shortestSquaredDistance = long.MaxValue;
-
-        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
-        var neighborCount = map.GetNeighbors(current, neighbors);
-        foreach (var neighbor in neighbors[..neighborCount])
+        Span<(int Distance, int StayPriority, long SquaredDistance, int Index)> ranks =
+            stackalloc (int, int, long, int)[7];
+        for (var index = 0; index < count; index++)
         {
-            if (map.Distance(neighbor, center) >= stepsToCenter || occupied.Contains(neighbor))
-            {
-                continue;
-            }
-
-            var squaredDistance = map.SquaredEuclideanDistance(neighbor, center);
-            if (squaredDistance >= shortestSquaredDistance)
-            {
-                continue;
-            }
-
-            shortestSquaredDistance = squaredDistance;
-            destination = neighbor;
+            var cell = cells[index];
+            var stayPriority = cell == current ? 0 : 1;
+            var distance = map.Distance(cell, center);
+            ranks[index] = (distance, stayPriority, map.SquaredEuclideanDistance(cell, center), index);
         }
 
-        return destination;
+        ranks[..count].Sort();
+        Span<PenguinPosition?> choices = stackalloc PenguinPosition?[7];
+        choices.Clear();
+        for (var index = 0; index < count; index++)
+        {
+            choices[index] = cells[ranks[index].Index];
+        }
+
+        return (choices[0], choices[1], choices[2], choices[3], choices[4], choices[5], choices[6]);
     }
 }

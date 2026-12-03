@@ -13,11 +13,8 @@ public interface IPenguin
     ushort Id { get; }
 
     /// <summary>
-    /// Returns the cell the penguin moves to from <paramref name="current"/>, or
-    /// <paramref name="current"/> when it stays. <paramref name="occupied"/> holds the cells
-    /// of all penguins at this point in the step, including <paramref name="current"/>.
-    /// <paramref name="weather"/> is the weather of this step, the same for every penguin in the step.
+    /// Ranks the current cell and its on-map neighbors using the shared start-of-step
+    /// positions and weather. Choices are in descending preference, with nulls for missing neighbors.
     /// </summary>
-    internal PenguinPosition Move(
-        PenguinPosition current, IHexMap map, IReadOnlySet<PenguinPosition> occupied, Weather weather);
+    internal DesiredMoves GetDesiredMoves(ISimulationStep start, Weather weather);
 }

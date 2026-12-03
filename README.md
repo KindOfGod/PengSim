@@ -15,7 +15,7 @@ Every run has a **parameter code**. It is shown in the analysis header next to t
 ## Simulation flow
 
 ```mermaid
-flowchart TD
+flowchart LR
     create(["Create simulation and place penguins"]) --> freeze["1. Freeze the starting positions and evaluate the weather"]
     subgraph planning["2. Rank move choices in parallel (Parallel.For)"]
         first["Penguin 1"]

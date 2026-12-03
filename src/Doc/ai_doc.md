@@ -372,3 +372,11 @@ Wind direction, wind speed, and air temperature were single floats for the whole
 - The four function types are `sealed record`s, so `SimulationParameters`, itself a record, compares by value again. As classes, two parameter sets with identical functions were unequal, because the functions compared by reference. `Coefficients` is computed on each access instead of being stored, because record equality includes every instance field, and a stored list would still compare by reference. The records are not positional: their state lives in private fields set by the validating constructor, so a `with` expression cannot skip the coefficient checks. The codec round-trip test now compares whole parameter sets with `Assert.Equal` instead of field by field.
 - The demo preset uses constant functions with the same values as before: no wind and -20.00 °C. Its code now ends in `y0y0y0zn7D0`.
 - No random draws were added, so the draw sequence is unchanged.
+
+## 2026-12-03 — Plan movement before resolving conflicts
+
+Simulation.Step samples the weather once and shares the previous read-only frame with all penguins. Parallel.For ranks seven choices per ID. The demo prefers fewer hex steps to the center, then standing still over a sideways move, then shorter straight-line distance. The map's neighbor order breaks exact ties. Missing edge neighbors occupy trailing null slots.
+
+Only the sequential resolution phase changes occupancy. Unprocessed penguins retain their cells until their turn, and vacated cells become available immediately. Placement and the per-step shuffle consume the same seeded random draws as before. Preference tuples expire after the step. History retains only the resulting positions in ID order.
+
+Move planning caps its parallel workers at the detected number of physical CPU cores minus two, with a minimum of one. This follows the headless benchmark on the 12-core development machine, where ten workers gave the fastest median complete step for 10,000 penguins. Core topology is queried once. If it is unavailable, planning uses one worker.

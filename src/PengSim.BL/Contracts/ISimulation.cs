@@ -19,10 +19,9 @@ internal interface ISimulation
     IWeatherProvider Weather { get; }
 
     /// <summary>
-    /// Evaluates the weather for the new frame once, moves each penguin once with that weather,
-    /// and records the resulting positions as a new frame. The weather is not stored. The move
-    /// order is reshuffled with the run's seed before each step, so no penguin always gets
-    /// the first pick of the free cells, and the same parameters still give the same run.
+    /// Evaluates the weather once and ranks each penguin's choices in parallel from the same
+    /// start frame. Resolves the choices in seeded shuffle order against the current occupancy
+    /// and records the resulting positions in ID order.
     /// </summary>
     void Step();
 

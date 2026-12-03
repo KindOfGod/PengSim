@@ -378,3 +378,5 @@ Wind direction, wind speed, and air temperature were single floats for the whole
 Simulation.Step samples the weather once and shares the previous read-only frame with all penguins. Parallel.For ranks seven choices per ID. The demo prefers fewer hex steps to the center, then standing still over a sideways move, then shorter straight-line distance. The map's neighbor order breaks exact ties. Missing edge neighbors occupy trailing null slots.
 
 Only the sequential resolution phase changes occupancy. Unprocessed penguins retain their cells until their turn, and vacated cells become available immediately. Placement and the per-step shuffle consume the same seeded random draws as before. Preference tuples expire after the step. History retains only the resulting positions in ID order.
+
+Move planning caps its parallel workers at the detected number of physical CPU cores minus two, with a minimum of one. This follows the headless benchmark on the 12-core development machine, where ten workers gave the fastest median complete step for 10,000 penguins. Core topology is queried once. If it is unavailable, planning uses one worker.

@@ -9,6 +9,12 @@ namespace PengSim.BL.Model;
 /// <summary>Owns the penguins, working occupancy, and recorded positions of one run.</summary>
 internal sealed class Simulation : ISimulation
 {
+    private const int ReservedPhysicalCores = 2;
+    private static readonly ParallelOptions PlanningOptions = new()
+    {
+        MaxDegreeOfParallelism = Math.Max(1, PhysicalCoreCount.Detect() - ReservedPhysicalCores)
+    };
+
     /// <summary>The map all penguins move on.</summary>
     private readonly IHexMap _map;
 
@@ -96,7 +102,7 @@ internal sealed class Simulation : ISimulation
     private IReadOnlyDictionary<ushort, DesiredMoves> PlanDesiredMoves(ISimulationStep start, Weather weather)
     {
         var ranked = new DesiredMoves[start.Positions.Count];
-        Parallel.For(0, ranked.Length, index =>
+        Parallel.For(0, ranked.Length, PlanningOptions, index =>
         {
             var id = (ushort)(index + 1);
             ranked[index] = _penguins[id].GetDesiredMoves(start, weather);

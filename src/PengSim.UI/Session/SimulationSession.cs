@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using PengSim.BL.Contracts;
-using PengSim.BL.Model.Penguins;
+using PengSim.BL.Model.Logger;
 using PengSim.UI.Demo;
 using PengSim.UI.Map;
 using PengSim.UI.Rendering;
@@ -19,8 +19,8 @@ internal sealed class SimulationSession(
 {
     private const string ParametersName = "Custom simulation";
     private const string CodeName = "Simulation from code";
-    private const PenguinKind ParametersPenguinKind = PenguinKind.CenterApproaching;
-    private const PenguinKind CodePenguinKind = PenguinKind.CenterApproaching;
+    private const LoggingKind DemoLoggingKind = LoggingKind.None;
+    private const int DemoLogInterval = 1;
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Gets the parameters of the simulation the engine is running, which exists after a successful creation.</summary>
@@ -36,7 +36,7 @@ internal sealed class SimulationSession(
         var interactive = !Console.IsInputRedirected && !Console.IsOutputRedirected;
         if (!interactive)
         {
-            var creationTime = Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoPreset.PenguinType));
+            var creationTime = Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoLoggingKind, DemoLogInterval));
             var board = new HexFootprint(engine.Iterations[0].Map);
             Generate(RunMode.Fast, screen: null, creationTime);
             drawer.Show(engine.Iterations, ActiveWeather, board, DemoPreset.Name, codec.Encode(ActiveParameters));
@@ -96,8 +96,8 @@ internal sealed class SimulationSession(
         switch (choice)
         {
             case MenuChoice.FromParameters:
-                return parameterForm.Read(screen) is { } parameters
-                    && TryCreateFromParameters(parameters, screen) is { } parametersTime
+                return parameterForm.Read(screen) is (var parameters, var loggingKind, var logInterval)
+                    && TryCreateFromParameters(parameters, loggingKind, logInterval, screen) is { } parametersTime
                     ? (ParametersName, parametersTime)
                     : null;
             case MenuChoice.FromCode:
@@ -105,18 +105,20 @@ internal sealed class SimulationSession(
                     ? (CodeName, codeTime)
                     : null;
             case MenuChoice.Demo:
-                return (DemoPreset.Name, Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoPreset.PenguinType)));
+                return (DemoPreset.Name,
+                    Measure(() => engine.CreateSimulation(DemoPreset.Parameters, DemoLoggingKind, DemoLogInterval)));
             default:
                 throw new ArgumentOutOfRangeException(nameof(choice), choice, "Unknown menu entry.");
         }
     }
 
     /// <summary>Creates the simulation from the parameters, or shows why they are invalid and returns null.</summary>
-    private TimeSpan? TryCreateFromParameters(ISimulationParameters parameters, ISessionScreen screen)
+    private TimeSpan? TryCreateFromParameters(
+        ISimulationParameters parameters, LoggingKind loggingKind, int logInterval, ISessionScreen screen)
     {
         try
         {
-            return Measure(() => engine.CreateSimulation(parameters, ParametersPenguinKind));
+            return Measure(() => engine.CreateSimulation(parameters, loggingKind, logInterval));
         }
         catch (ArgumentException exception)
         {
@@ -126,8 +128,9 @@ internal sealed class SimulationSession(
     }
 
     /// <summary>
-    /// Asks for a code until the engine creates a simulation from it, and returns how long that took.
-    /// Returns null on Escape.
+    /// Asks for a code until it decodes, then asks how the run is logged and every how many steps, and returns
+    /// how long creating the simulation took. Returns null on Escape at the code; Escape at a logging question
+    /// goes back to the code.
     /// </summary>
     private TimeSpan? CreateFromCode(ISessionScreen screen)
     {
@@ -141,15 +144,24 @@ internal sealed class SimulationSession(
                 return null;
             }
 
+            text = input;
+            var code = input.Trim();
+            ISimulationParameters parameters;
             try
             {
-                var code = input.Trim();
-                return Measure(() => engine.CreateSimulation(code, CodePenguinKind));
+                parameters = codec.Decode(code);
             }
             catch (Exception exception) when (exception is ArgumentException or FormatException or OverflowException)
             {
-                text = input;
                 error = exception.Message;
+                continue;
+            }
+
+            error = null;
+            if (FormPrompt.AskLogging(screen, CodeName, [$"Code: {code}"], parameters.SimulatedSteps)
+                is (var loggingKind, var logInterval))
+            {
+                return Measure(() => engine.CreateSimulation(parameters, loggingKind, logInterval));
             }
         }
     }

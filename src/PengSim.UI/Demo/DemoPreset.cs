@@ -1,6 +1,7 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Environment;
-using PengSim.BL.Model.Parameters;
 using PengSim.BL.Model.Penguins;
 
 namespace PengSim.UI.Demo;
@@ -16,9 +17,6 @@ internal static class DemoPreset
     /// <summary>The display name of the demo run.</summary>
     public const string Name = "Penguin demo";
 
-    /// <summary>The kind of penguin the demo run uses.</summary>
-    public const PenguinKind PenguinType = PenguinKind.CenterApproaching;
-
     /// <summary>Gets the demo parameters. The placement seed is chosen once per process.</summary>
     public static ISimulationParameters Parameters { get; } = new SimulationParameters
     {
@@ -27,6 +25,7 @@ internal static class DemoPreset
         SideC = HexSideLength,
         PenguinPopulation = PenguinCount,
         PenguinDistribution = PenguinDistribution.Uniform,
+        PenguinKind = PenguinKind.CenterApproaching,
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,
         WindDirection = new ConstantFunction(0),

@@ -1,15 +1,17 @@
 using System.Globalization;
 using System.Numerics;
 using PengSim.BL.Contracts;
+using PengSim.BL.Model;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Environment;
-using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Serialization;
 
 /// <inheritdoc />
 /// <remarks>
-/// The code holds ten segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
-/// population, distribution, seed, steps, wind direction, wind speed, and temperature.
+/// The code holds eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
+/// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
@@ -32,7 +34,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     private const char NegativeMarker = 'n';
 
     /// <summary>The number of segments in a valid code.</summary>
-    private const int SegmentCount = 10;
+    private const int SegmentCount = 11;
 
     /// <inheritdoc />
     public string Encode(ISimulationParameters parameters)
@@ -44,6 +46,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             IntegerToHex(parameters.SideC),
             IntegerToHex(parameters.PenguinPopulation),
             IntegerToHex((ushort)parameters.PenguinDistribution),
+            IntegerToHex((ushort)parameters.PenguinKind),
             IntegerToHex(parameters.Seed),
             IntegerToHex(parameters.SimulatedSteps),
             EncodeEnvironmentFunction(parameters.WindDirection),
@@ -76,11 +79,12 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             SideC = HexToInteger<ushort>(segments[2]),
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
-            Seed = HexToInteger<ushort>(segments[5]),
-            SimulatedSteps = HexToInteger<int>(segments[6]),
-            WindDirection = DecodeEnvironmentFunction(segments[7]),
-            WindSpeed = DecodeEnvironmentFunction(segments[8]),
-            Temperature = DecodeEnvironmentFunction(segments[9]),
+            PenguinKind = (PenguinKind)HexToInteger<ushort>(segments[5]),
+            Seed = HexToInteger<ushort>(segments[6]),
+            SimulatedSteps = HexToInteger<int>(segments[7]),
+            WindDirection = DecodeEnvironmentFunction(segments[8]),
+            WindSpeed = DecodeEnvironmentFunction(segments[9]),
+            Temperature = DecodeEnvironmentFunction(segments[10]),
         };
 
         parameters.Validate();

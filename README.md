@@ -32,13 +32,14 @@ flowchart LR
     others --> ready
     last --> ready
     subgraph movement["3. Move penguins sequentially"]
+        direction BT
         shuffle["Shuffle IDs using the simulation seed"] --> move["Give the next penguin its first available choice"]
         move --> update["Update occupancy"]
         update --> pending{"Any penguins left?"}
         pending -->|Yes| move
     end
-    ready --> shuffle
-    pending -->|No| record["4. Record the new positions in ID order"]
+    ready --> movement
+    movement -->|All penguins processed| record["4. Logging"]
     record --> repeatStep{"More iterations?"}
     repeatStep -->|Yes| freeze
     repeatStep -->|No| finish(["End"])

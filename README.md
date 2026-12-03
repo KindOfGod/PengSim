@@ -12,6 +12,40 @@ Press **Enter** to calculate all steps at once, or **P** to calculate them one a
 
 Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement. Wind and temperature are part of the code but do not affect movement yet.
 
+## Simulation flow
+
+```mermaid
+flowchart TD
+    create(["Create simulation and place penguins"]) --> freeze["1. Freeze the starting positions and evaluate the weather"]
+    subgraph planning["2. Rank move choices in parallel (Parallel.For)"]
+        first["Penguin 1"]
+        second["Penguin 2"]
+        others["..."]
+        last["Penguin N"]
+    end
+    freeze --> first
+    freeze --> second
+    freeze --> others
+    freeze --> last
+    first --> ready["All preference lists are ready"]
+    second --> ready
+    others --> ready
+    last --> ready
+    subgraph movement["3. Move penguins sequentially"]
+        shuffle["Shuffle IDs using the simulation seed"] --> move["Give the next penguin its first available choice"]
+        move --> update["Update occupancy"]
+        update --> pending{"Any penguins left?"}
+        pending -->|Yes| move
+    end
+    ready --> shuffle
+    pending -->|No| record["4. Record the new positions in ID order"]
+    record --> repeatStep{"More iterations?"}
+    repeatStep -->|Yes| freeze
+    repeatStep -->|No| finish(["End"])
+```
+
+Each penguin ranks its six neighbors and its own cell. Missing neighbors occupy empty slots at the end of the list. A penguin keeps its current cell until its turn, so staying put is always possible. The preference lists expire after each iteration.
+
 ## Run
 
 Install the .NET 10 SDK, then run in an ANSI-capable terminal:
@@ -67,4 +101,4 @@ A run supports up to **65,535 penguins** (`ISimulationEngine.MaxPenguins`). The 
 
 Each iteration stores an array of `PenguinPosition` values in ID order. To read a penguin’s position, use `engine.Iterations[iteration].Positions[id - 1]`. Each entry contains two 16-bit coordinates (4 bytes). For 1,000 penguins and 1,000 steps, the coordinate payload of the 1,001 snapshots is 4,004,000 bytes, plus collection overhead. Board area does not affect this payload.
 
-When a simulation is created, the engine places the population itself. It draws random cells from `new Random(seed)`, keeps the ones inside the hexagon that are still empty, and repeats until everyone is placed. The same parameters therefore always give the same frame zero. Each step writes a fresh position array, so earlier frames remain available for read-only playback. A single occupied-position set serves collision checks while the demo moves penguins toward the center in ID order.
+When a simulation is created, the engine places the population itself. It draws random cells from `new Random(seed)`, keeps the ones inside the hexagon that are still empty, and repeats until everyone is placed. The same parameters therefore always give the same frame zero. Each step writes a fresh position array, so earlier frames remain available for read-only playback. A single occupied-position set serves collision checks as the demo resolves moves toward the center in the seeded shuffle order.

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="360" viewBox="0 0 880 360" role="img" aria-labelledby="title description">
+  <title id="title">PengSim simulation flow</title>
+  <desc id="description">Create the simulation, then freeze positions and weather. Each penguin ranks its choices in parallel. After all lists are ready, shuffle IDs using the seed and resolve one penguin at a time, updating occupancy immediately. Log the positions and repeat from the freeze step until the run ends.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#455a70"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; text-anchor: middle; fill: #192f43; font-size: 15px; }
+      .heading { font-size: 17px; font-weight: 700; }
+      .small { font-size: 14px; }
+      .green { fill: #135c4c; }
+      .blue { fill: #244e87; }
+      .panel { stroke-width: 1.5; }
+      .parallel { fill: #e8f6f1; stroke: #8ebeb0; }
+      .serial { fill: #ebf2fc; stroke: #9ab5d7; }
+      .neutral { fill: #eef2f6; stroke: #afbecb; }
+      .path, .arrow { fill: none; stroke: #455a70; stroke-width: 1.7; stroke-linejoin: round; }
+      .arrow { marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="880" height="360" rx="14" fill="#fbfcfd"/>
+
+  <!-- Entry and the frozen input shared by every worker. -->
+  <rect x="14" y="46" width="146" height="36" rx="18" class="neutral"/>
+  <text x="87" y="69">Create simulation</text>
+  <path class="arrow" d="M87 82 V130"/>
+  <rect x="14" y="133" width="146" height="80" rx="9" class="neutral"/>
+  <text x="87" y="158" class="heading">1. Freeze state</text>
+  <text x="87" y="182">Positions and</text>
+  <text x="87" y="201">step weather</text>
+
+  <!-- Both panels have the same height and share a horizontal centerline. -->
+  <rect x="179" y="40" width="221" height="266" rx="12" class="panel parallel"/>
+  <text x="289" y="70" class="heading green">2. Plan in parallel</text>
+  <text x="289" y="92" class="small green">Rank seven choices each</text>
+  <g fill="#fff" stroke="#77a899">
+    <rect x="229" y="108" width="120" height="33" rx="6"/>
+    <rect x="229" y="154" width="120" height="33" rx="6"/>
+    <rect x="229" y="247" width="120" height="33" rx="6"/>
+  </g>
+  <text x="289" y="130">Penguin 1</text>
+  <text x="289" y="176">Penguin 2</text>
+  <text x="289" y="221" class="heading">…</text>
+  <text x="289" y="269">Penguin N</text>
+  <path class="path" d="M160 173 H205 M205 124 V263 M373 124 V263"/>
+  <path class="arrow" d="M205 124 H227"/>
+  <path class="arrow" d="M205 171 H227"/>
+  <path class="arrow" d="M205 263 H227"/>
+  <path class="path" d="M349 124 H373 M349 171 H373 M349 263 H373"/>
+
+  <rect x="421" y="40" width="250" height="266" rx="12" class="panel serial"/>
+  <text x="546" y="70" class="heading blue">3. Move sequentially</text>
+  <text x="546" y="92" class="small blue">One penguin at a time</text>
+  <g fill="#fff" stroke="#88a5cd">
+    <rect x="461" y="108" width="170" height="34" rx="6"/>
+    <rect x="461" y="164" width="170" height="52" rx="6"/>
+    <rect x="461" y="247" width="170" height="33" rx="6"/>
+  </g>
+  <text x="546" y="130">Update occupancy</text>
+  <text x="546" y="186">Take first available</text>
+  <text x="546" y="205">choice</text>
+  <text x="546" y="269">Shuffle IDs by seed</text>
+  <path class="arrow" d="M373 173 H434 V263 H458"/>
+  <path class="arrow" d="M546 247 V219"/>
+  <path class="arrow" d="M546 164 V145"/>
+  <path class="arrow" d="M461 124 H446 V190 H458"/>
+  <text x="492" y="158" class="small blue">Next ID</text>
+  <path class="arrow" d="M631 125 H654 V173 H700"/>
+
+  <rect x="703" y="133" width="162" height="80" rx="9" class="neutral"/>
+  <text x="784" y="163" class="heading">4. Logging</text>
+  <text x="784" y="187">Record positions</text>
+  <path class="arrow" d="M784 213 V257"/>
+  <text x="827" y="241" class="small">Last step</text>
+  <rect x="747" y="260" width="74" height="36" rx="18" class="neutral"/>
+  <text x="784" y="283">End</text>
+  <path class="arrow" stroke-dasharray="6 4" d="M719 213 V331 H87 V216"/>
+  <rect x="341" y="318" width="145" height="27" rx="12" fill="#fbfcfd"/>
+  <text x="413" y="336" class="small">Repeat iteration</text>
+</svg>

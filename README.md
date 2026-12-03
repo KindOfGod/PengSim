@@ -14,36 +14,7 @@ Every run has a **parameter code**. It is shown in the analysis header next to t
 
 ## Simulation flow
 
-```mermaid
-flowchart LR
-    create(["Create simulation and place penguins"]) --> freeze["1. Freeze the starting positions and evaluate the weather"]
-    subgraph planning["2. Rank move choices in parallel (Parallel.For)"]
-        first["Penguin 1"]
-        second["Penguin 2"]
-        others["..."]
-        last["Penguin N"]
-    end
-    freeze --> first
-    freeze --> second
-    freeze --> others
-    freeze --> last
-    first --> ready["All preference lists are ready"]
-    second --> ready
-    others --> ready
-    last --> ready
-    subgraph movement["3. Move penguins sequentially"]
-        direction BT
-        shuffle["Shuffle IDs using the simulation seed"] --> move["Give the next penguin its first available choice"]
-        move --> update["Update occupancy"]
-        update --> pending{"Any penguins left?"}
-        pending -->|Yes| move
-    end
-    ready --> movement
-    movement -->|All penguins processed| record["4. Logging"]
-    record --> repeatStep{"More iterations?"}
-    repeatStep -->|Yes| freeze
-    repeatStep -->|No| finish(["End"])
-```
+![Simulation flow showing parallel planning and sequential movement between freezing the state and logging the iteration.](src/Doc/simulation-flow.svg)
 
 Each penguin ranks its six neighbors and its own cell. Missing neighbors occupy empty slots at the end of the list. A penguin keeps its current cell until its turn, so staying put is always possible. The preference lists expire after each iteration.
 

@@ -55,6 +55,20 @@ public sealed class HexMap : IHexMap
     }
 
     /// <inheritdoc />
+    public IHexMap Inset(ushort rings)
+    {
+        if (rings == 0)
+        {
+            return this;
+        }
+        if (rings >= Math.Min(SideA, Math.Min(SideB, SideC)))
+        {
+            throw new ArgumentOutOfRangeException(nameof(rings), rings, "Every map side must exceed the initial margin.");
+        }
+        return new HexMap((ushort)(SideA - rings), (ushort)(SideB - rings), (ushort)(SideC - rings));
+    }
+
+    /// <inheritdoc />
     /// <remarks>Each pair of opposite sides bounds one axial value: R for A, Q for B, and R - Q for C.</remarks>
     public bool Contains(int q, int r)
     {

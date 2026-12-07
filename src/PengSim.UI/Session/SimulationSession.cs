@@ -194,7 +194,7 @@ internal sealed class SimulationSession(
     private void StepWithProgress(int totalSteps, ISessionScreen screen, TimeSpan creationTime, Stopwatch iterationTime)
     {
         var nextUpdate = TimeSpan.Zero;
-        for (var step = 1; step <= totalSteps; step++)
+        for (var step = 1; step <= totalSteps && !engine.IsExhausted; step++)
         {
             engine.Step();
             var elapsed = iterationTime.Elapsed;

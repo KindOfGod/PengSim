@@ -35,7 +35,13 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinDistribution PenguinDistribution { get; init; }
 
     /// <inheritdoc />
+    public ushort InitialMargin { get; init; }
+
+    /// <inheritdoc />
     public required PenguinKind PenguinKind { get; init; }
+
+    /// <inheritdoc />
+    public ThermalRuleSettings ThermalRules { get; init; } = new();
 
     /// <inheritdoc />
     public ushort Seed { get; init; }
@@ -63,7 +69,12 @@ public sealed record SimulationParameters : ISimulationParameters
         IHexMap mapWithValidSides = new HexMap(SideA, SideB, SideC);
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(PenguinPopulation);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan((long)PenguinPopulation, mapWithValidSides.CellCount, nameof(PenguinPopulation));
+        if (InitialMargin > 0 && PenguinKind != PenguinKind.Thermal)
+        {
+            throw new ArgumentOutOfRangeException(nameof(InitialMargin), "Only thermal penguins support an initial margin.");
+        }
+        var placementArea = mapWithValidSides.Inset(InitialMargin);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((long)PenguinPopulation, placementArea.CellCount, nameof(PenguinPopulation));
         if (!Enum.IsDefined(PenguinDistribution))
         {
             throw new ArgumentOutOfRangeException(
@@ -76,6 +87,11 @@ public sealed record SimulationParameters : ISimulationParameters
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);
+        if (PenguinKind == PenguinKind.Thermal)
+        {
+            ArgumentNullException.ThrowIfNull(ThermalRules);
+            ThermalRules.Validate();
+        }
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SimulatedSteps, ISimulationParameters.MaxSimulatedSteps);
 
         ThrowIfOutOfRange(WindSpeed, MinWindSpeedMetersPerSecond, MaxWindSpeedMetersPerSecond, nameof(WindSpeed));

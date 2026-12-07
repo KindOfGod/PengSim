@@ -34,6 +34,8 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<SimulationParameters> Parameters =>
     [
         ValidParameters,
+        ValidParameters with { PenguinKind = PenguinKind.Thermal, ThermalRules = new(5, 30, 7, 2) },
+        ValidParameters with { PenguinKind = PenguinKind.Thermal, ThermalRules = new(5, 30, 7, 2), InitialMargin = 2 },
         new SimulationParameters
         {
             SideA = 125,
@@ -111,6 +113,17 @@ public sealed class SimulationParametersCodecTests
     }
 
     [Theory]
+    [InlineData("8y3y5yCy0y0y2Ay7y0z6A0Ey0z4C9y0znEC4")]
+    [InlineData("8y3y5yCy0y1y2Ay7y0z6A0Ey0z4C9y0znEC4y5z1Ez7z2")]
+    public void Legacy_codes_have_zero_margin_and_reencode_byte_for_byte(string code)
+    {
+        var decoded = _codec.Decode(code);
+
+        Assert.Equal((ushort)0, decoded.InitialMargin);
+        Assert.Equal(code, _codec.Encode(decoded));
+    }
+
+    [Theory]
     [MemberData(nameof(EncodedTemperatures))]
     public void Environment_segment_holds_the_kind_and_coefficients_without_trailing_zeros(
         IEnvironmentFunction temperature, string expectedSegment)
@@ -155,6 +168,17 @@ public sealed class SimulationParametersCodecTests
     public void Decode_rejects_an_empty_code()
     {
         Assert.Throws<ArgumentException>(() => _codec.Decode(""));
+    }
+
+    [Theory]
+    [InlineData("0z1Ez5z1")]
+    [InlineData("5z1Ez5")]
+    [InlineData("5z1Ez0z1")]
+    public void Thermal_code_validates_its_movement_settings(string invalidSettings)
+    {
+        var thermal = ValidParameters with { PenguinKind = PenguinKind.Thermal };
+        var code = ReplaceSegment(_codec.Encode(thermal), 11, invalidSettings);
+        Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
     }
 
     [Fact]

@@ -50,6 +50,39 @@ public sealed class SimulationEngineTests
         Assert.Equal(ValidParameters.SimulatedSteps + 1, engine.Iterations.Count);
     }
 
+    [Theory]
+    [InlineData(PenguinDistribution.Uniform)]
+    [InlineData(PenguinDistribution.Cluster)]
+    public void Padded_map_replays_the_same_initial_positions_by_id(PenguinDistribution distribution)
+    {
+        const ushort margin = 3;
+        var inner = ValidParameters with
+        {
+            SideA = 7, SideB = 4, SideC = 5, PenguinPopulation = 50,
+            PenguinKind = PenguinKind.Thermal, PenguinDistribution = distribution
+        };
+        var padded = inner with
+        {
+            SideA = (ushort)(inner.SideA + margin), SideB = (ushort)(inner.SideB + margin),
+            SideC = (ushort)(inner.SideC + margin), InitialMargin = margin
+        };
+        using var engine = CreateEngine();
+        engine.CreateSimulation(inner, LoggingKind.None, 1);
+        var innerCells = engine.Iterations[0].Positions;
+        ISimulationParametersCodec codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
+        engine.CreateSimulation(codec.Encode(padded), LoggingKind.None, 1);
+        var paddedCells = engine.Iterations[0].Positions;
+
+        Assert.Equal(innerCells.Count, paddedCells.Count);
+        for (var index = 0; index < innerCells.Count; index++)
+        {
+            var innerCell = innerCells[index];
+            var paddedCell = paddedCells[index];
+            Assert.Equal(innerCell.Q + margin, (int)paddedCell.Q);
+            Assert.Equal(innerCell.R + margin, (int)paddedCell.R);
+        }
+    }
+
     private static SimulationEngine CreateEngine()
     {
         return new SimulationEngine(

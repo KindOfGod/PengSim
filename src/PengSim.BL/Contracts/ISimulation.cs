@@ -6,6 +6,9 @@ namespace PengSim.BL.Contracts;
 /// </summary>
 internal interface ISimulation : IDisposable
 {
+    /// <summary>True after a thermal penguin exhausts its reserve in a completed minute.</summary>
+    bool IsExhausted { get; }
+
     /// <summary>Gets the position snapshots in iteration order, including initial placement at index zero.</summary>
     IReadOnlyList<ISimulationStep> Frames { get; }
 
@@ -22,8 +25,8 @@ internal interface ISimulation : IDisposable
     IWeatherProvider Weather { get; }
 
     /// <summary>
-    /// Evaluates the weather once and ranks each penguin's choices in parallel from the same
-    /// start frame. Resolves the choices in seeded shuffle order against the current occupancy
+    /// Evaluates the weather once. The demo ranks from the start frame and thermal penguins evaluate
+    /// their sites against live occupancy. Resolves choices in seeded shuffle order
     /// and records the resulting positions in ID order. Logs the frame and its weather when due.
     /// </summary>
     void Step();

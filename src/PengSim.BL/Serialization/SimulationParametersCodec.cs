@@ -10,8 +10,10 @@ namespace PengSim.BL.Serialization;
 
 /// <inheritdoc />
 /// <remarks>
-/// The code holds eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
+/// The code holds eleven common segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
 /// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
+/// Thermal runs append a segment for horizon, search radius, stagnant steps, and random steps.
+/// A nonzero initial placement margin occupies one additional segment after the thermal rules.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
@@ -54,7 +56,23 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
-        return string.Join(SegmentDelimiter, segments);
+        var code = string.Join(SegmentDelimiter, segments);
+        if (parameters.PenguinKind == PenguinKind.Thermal)
+        {
+            var rules = parameters.ThermalRules;
+            var settings = string.Join(CoefficientDelimiter, IntegerToHex(rules.Horizon), IntegerToHex(rules.SearchRadius),
+                IntegerToHex(rules.StagnationSteps), IntegerToHex(rules.RandomSteps));
+            code += SegmentDelimiter + settings;
+        }
+        if (parameters.InitialMargin > 0)
+        {
+            if (parameters.PenguinKind != PenguinKind.Thermal)
+            {
+                throw new ArgumentException("Only thermal penguins support an initial margin.", nameof(parameters));
+            }
+            code += SegmentDelimiter + IntegerToHex(parameters.InitialMargin);
+        }
+        return code;
     }
 
     /// <inheritdoc />
@@ -66,12 +84,19 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     public ISimulationParameters Decode(string code)
     {
         var segments = code.Split(SegmentDelimiter);
-        if (segments.Length != SegmentCount)
+        if (segments.Length < SegmentCount)
         {
             throw new ArgumentException(
                 $"The code must contain {SegmentCount} segments, but it contains {segments.Length}.", nameof(code));
         }
 
+        var kind = (PenguinKind)HexToInteger<ushort>(segments[5]);
+        var expectedCount = kind == PenguinKind.Thermal ? SegmentCount + 1 : SegmentCount;
+        var includesMargin = kind == PenguinKind.Thermal && segments.Length == expectedCount + 1;
+        if (segments.Length != expectedCount && !includesMargin)
+        {
+            throw new ArgumentException($"Unexpected segment count for penguin kind {kind}.", nameof(code));
+        }
         var parameters = new SimulationParameters
         {
             SideA = HexToInteger<ushort>(segments[0]),
@@ -79,7 +104,9 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             SideC = HexToInteger<ushort>(segments[2]),
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
-            PenguinKind = (PenguinKind)HexToInteger<ushort>(segments[5]),
+            PenguinKind = kind,
+            InitialMargin = includesMargin ? HexToInteger<ushort>(segments[^1]) : (ushort)0,
+            ThermalRules = kind == PenguinKind.Thermal ? DecodeThermalRules(segments[SegmentCount]) : new(),
             Seed = HexToInteger<ushort>(segments[6]),
             SimulatedSteps = HexToInteger<int>(segments[7]),
             WindDirection = DecodeEnvironmentFunction(segments[8]),
@@ -89,6 +116,17 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
 
         parameters.Validate();
         return parameters;
+    }
+
+    private static ThermalRuleSettings DecodeThermalRules(string segment)
+    {
+        var parts = segment.Split(CoefficientDelimiter);
+        if (parts.Length != 4)
+        {
+            throw new ArgumentException("Expected horizon, radius, stagnant steps and random steps.", nameof(segment));
+        }
+        return new(HexToInteger<int>(parts[0]), HexToInteger<int>(parts[1]),
+            HexToInteger<int>(parts[2]), HexToInteger<int>(parts[3]));
     }
 
     /// <summary>Writes the kind and the coefficients without trailing zeros, for example <c>0z1F4</c> for a constant 5.00.</summary>

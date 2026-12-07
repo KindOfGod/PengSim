@@ -24,6 +24,9 @@ public sealed class SimulationEngine(
     private ISimulation? _simulation;
 
     /// <inheritdoc />
+    public bool IsExhausted => _simulation?.IsExhausted == true;
+
+    /// <inheritdoc />
     public IReadOnlyList<ISimulationStep> Iterations => _simulation?.Frames ?? Array.Empty<ISimulationStep>();
 
     /// <inheritdoc />
@@ -80,7 +83,7 @@ public sealed class SimulationEngine(
         ArgumentOutOfRangeException.ThrowIfLessThan(logInterval, 1);
         var map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
         var random = new Random(parameters.Seed);
-        var distribution = distributionFactory.Create(parameters.PenguinDistribution, map, random);
+        var distribution = distributionFactory.Create(parameters.PenguinDistribution, map, random, parameters.InitialMargin);
         return new Simulation(
             parameters, map, random, distribution, penguinFactory, loggerFactory, loggingKind, logInterval);
     }

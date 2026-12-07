@@ -428,3 +428,7 @@ Only the sequential resolution phase changes occupancy. Unprocessed penguins ret
 Move planning caps its parallel workers at the detected number of physical CPU cores minus two, with a minimum of one. This follows the headless benchmark on the 12-core development machine, where ten workers gave the fastest median complete step for 10,000 penguins. Core topology is queried once. If it is unavailable, planning uses one worker.
 
 The recording phase passes the resolved position snapshot and the frozen weather to the interval logger, so logged frames match playback for both uniform and clustered starts.
+
+## Tracking penguin 1 in playback
+
+Each selected frame supplies the first ID-ordered position to both map panels. At each panel's zoom level the renderer projects it into the same bucket as the population count and draws a light-green 1 above the density and camera overlays. The digit also identifies the penguin in plain terminal output.

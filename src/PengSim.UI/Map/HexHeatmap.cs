@@ -16,6 +16,9 @@ internal sealed class HexHeatmap : IHexHeatmap
     private readonly HashSet<HexCell> _baseCells = [];
     private readonly List<Level> _levels = [];
 
+    /// <inheritdoc />
+    public HexCell? FirstPenguinCell { get; private set; }
+
     public HexHeatmap(HexFootprint footprint, IHexGridScale scale)
     {
         _footprint = footprint;
@@ -52,6 +55,7 @@ internal sealed class HexHeatmap : IHexHeatmap
             level.Counts.Clear();
         }
 
+        FirstPenguinCell = simulationStep.Positions.Count > 0 ? _footprint.FromMap(simulationStep.Positions[0]) : null;
         _baseCells.Clear();
         foreach (var position in simulationStep.Positions)
         {

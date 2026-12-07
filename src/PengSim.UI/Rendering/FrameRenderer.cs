@@ -16,6 +16,7 @@ internal sealed class FrameRenderer(
     private const uint AccentColor = IHeatmapPalette.Accent;
     private const uint SelectionColor = 0xffd75f;
     private const uint CenterColor = 0xfff0a0;
+    private static readonly TerminalPixel FirstPenguinPaint = new('1', 0x90ee90);
     private const string HeaderGap = "    ";
 
     /// <summary>The angle each compass point covers.</summary>
@@ -224,6 +225,7 @@ internal sealed class FrameRenderer(
     {
         var world = level == 0 ? footprint.Region : heatmap.GetRegion(level);
         var worldWithBorder = world.Expand(1);
+        HexCell? trackedCell = heatmap.FirstPenguinCell is { } first ? scale.ToLevel(first, level) : null;
 
         for (var y = 0; y < bounds.Height; y++)
         {
@@ -238,7 +240,11 @@ internal sealed class FrameRenderer(
                 var cell = new HexCell((mapX - row) / 2, row);
                 var paint = GetCellPaint(heatmap, world, worldWithBorder, level, cell);
 
-                if (cameraCenter is { } center && cell == center)
+                if (cell == trackedCell)
+                {
+                    paint = FirstPenguinPaint;
+                }
+                else if (cameraCenter is { } center && cell == center)
                 {
                     paint = new TerminalPixel('●', CenterColor);
                 }

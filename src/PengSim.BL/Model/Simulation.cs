@@ -8,6 +8,12 @@ namespace PengSim.BL.Model;
 /// <summary>Owns the penguins, working occupancy, recorded positions, and state log of one run.</summary>
 internal sealed class Simulation : ISimulation
 {
+    private const int ReservedPhysicalCores = 2;
+    private static readonly ParallelOptions PlanningOptions = new()
+    {
+        MaxDegreeOfParallelism = Math.Max(1, PhysicalCoreCount.Detect() - ReservedPhysicalCores)
+    };
+
     /// <summary>The map all penguins move on.</summary>
     private readonly IHexMap _map;
 
@@ -95,28 +101,10 @@ internal sealed class Simulation : ISimulation
     /// <inheritdoc />
     public void Step()
     {
-        var previousPositions = _frames[^1].Positions;
-        var weather = Weather.GetWeather(_frames.Count);
-        var nextPositions = new PenguinPosition[previousPositions.Count];
-        _random.Shuffle(_moveOrder);
-        foreach (var id in _moveOrder)
-        {
-            var index = id - 1;
-            var current = previousPositions[index];
-            var destination = _penguins[id].Move(current, _map, _occupiedCells, weather);
-            if (current != destination)
-            {
-                _occupiedCells.Remove(current);
-                _occupiedCells.Add(destination);
-            }
-
-            nextPositions[index] = destination;
-        }
-
-        var recordedPositions = Array.AsReadOnly(nextPositions);
-        _frames.Add(new SimulationStep(_map, recordedPositions));
-        
-        LogIfDue(_frames.Count - 1, weather, recordedPositions);
+        var state = FreezeStepState();
+        var preferences = PlanDesiredMoves(state.Frame, state.Weather);
+        var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
+        RecordStep(positions, state.Weather);
     }
 
     /// <inheritdoc />
@@ -135,6 +123,71 @@ internal sealed class Simulation : ISimulation
     public void Dispose()
     {
         _logger.Dispose();
+    }
+
+    private (ISimulationStep Frame, Weather Weather) FreezeStepState()
+    {
+        return (_frames[^1], Weather.GetWeather(_frames.Count));
+    }
+
+    private IReadOnlyDictionary<ushort, DesiredMoves> PlanDesiredMoves(ISimulationStep start, Weather weather)
+    {
+        var ranked = new DesiredMoves[start.Positions.Count];
+        Parallel.For(0, ranked.Length, PlanningOptions, index =>
+        {
+            var id = (ushort)(index + 1);
+            ranked[index] = _penguins[id].GetDesiredMoves(start, weather);
+        });
+
+        var preferences = new Dictionary<ushort, DesiredMoves>(ranked.Length);
+        for (var index = 0; index < ranked.Length; index++)
+        {
+            preferences.Add((ushort)(index + 1), ranked[index]);
+        }
+
+        return preferences;
+    }
+
+    private PenguinPosition[] ResolveDesiredMoves(
+        IReadOnlyList<PenguinPosition> previous, IReadOnlyDictionary<ushort, DesiredMoves> preferences)
+    {
+        var positions = new PenguinPosition[previous.Count];
+        _random.Shuffle(_moveOrder);
+        foreach (var id in _moveOrder)
+        {
+            var index = id - 1;
+            positions[index] = ApplyFirstAvailableMove(previous[index], preferences[id]);
+        }
+
+        return positions;
+    }
+
+    private PenguinPosition ApplyFirstAvailableMove(PenguinPosition current, DesiredMoves moves)
+    {
+        ReadOnlySpan<PenguinPosition?> choices =
+            [moves.First, moves.Second, moves.Third, moves.Fourth, moves.Fifth, moves.Sixth, moves.Seventh];
+        foreach (var choice in choices)
+        {
+            if (choice == current)
+            {
+                return current;
+            }
+
+            if (choice is { } destination && _occupiedCells.Add(destination))
+            {
+                _occupiedCells.Remove(current);
+                return destination;
+            }
+        }
+
+        throw new InvalidOperationException("The preferences must include the penguin's current cell.");
+    }
+
+    private void RecordStep(PenguinPosition[] positions, Weather weather)
+    {
+        var recordedPositions = Array.AsReadOnly(positions);
+        _frames.Add(new SimulationStep(_map, recordedPositions));
+        LogIfDue(_frames.Count - 1, weather, recordedPositions);
     }
 
     /// <summary>

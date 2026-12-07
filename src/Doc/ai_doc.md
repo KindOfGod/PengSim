@@ -419,3 +419,12 @@ Runs can log every penguin's state per step to a file, for analysis outside the 
 - Tests that used distribution 1 as an unknown value now use 255 (`FF` in the codec test).
 - `SimulationParameterForm` asks for the start distribution as field 5 of 11, by number or name, right after the population. The penguin kind and the distribution share one generic prompt, `AskChoice<TEnum>`, that lists the enum's values, so new distributions or kinds appear without changing the form.
 
+## 2026-12-03 — Plan movement before resolving conflicts
+
+Simulation.Step samples the weather once and shares the previous read-only frame with all penguins. Parallel.For ranks seven choices per ID. The demo prefers fewer hex steps to the center, then standing still over a sideways move, then shorter straight-line distance. The map's neighbor order breaks exact ties. Missing edge neighbors occupy trailing null slots.
+
+Only the sequential resolution phase changes occupancy. Unprocessed penguins retain their cells until their turn, and vacated cells become available immediately. Placement and the per-step shuffle consume the same seeded random draws as before. Preference tuples expire after the step. History retains only the resulting positions in ID order.
+
+Move planning caps its parallel workers at the detected number of physical CPU cores minus two, with a minimum of one. This follows the headless benchmark on the 12-core development machine, where ten workers gave the fastest median complete step for 10,000 penguins. Core topology is queried once. If it is unavailable, planning uses one worker.
+
+The recording phase passes the resolved position snapshot and the frozen weather to the interval logger, so logged frames match playback for both uniform and clustered starts.

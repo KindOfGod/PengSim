@@ -5,6 +5,9 @@ namespace PengSim.UI.Map;
 /// <summary>Groups the population of a single frame into display buckets at multiple resolutions.</summary>
 internal interface IHexHeatmap
 {
+    /// <summary>Gets the base cell of penguin ID 1 in the selected frame, or null for an empty frame.</summary>
+    HexCell? FirstPenguinCell { get; }
+
     /// <summary>Recounts occupied cells for the supplied iteration.</summary>
     void Rebuild(ISimulationStep simulationStep);
 

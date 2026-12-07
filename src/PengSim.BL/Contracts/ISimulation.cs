@@ -1,7 +1,10 @@
 namespace PengSim.BL.Contracts;
 
-/// <summary>Stores one run and applies the operations requested by the simulation engine.</summary>
-internal interface ISimulation
+/// <summary>
+/// Stores one run and applies the operations requested by the simulation engine. Dispose it when the run is
+/// replaced or the program ends, so its state log is completely written.
+/// </summary>
+internal interface ISimulation : IDisposable
 {
     /// <summary>Gets the position snapshots in iteration order, including initial placement at index zero.</summary>
     IReadOnlyList<ISimulationStep> Frames { get; }
@@ -21,7 +24,7 @@ internal interface ISimulation
     /// <summary>
     /// Evaluates the weather once and ranks each penguin's choices in parallel from the same
     /// start frame. Resolves the choices in seeded shuffle order against the current occupancy
-    /// and records the resulting positions in ID order.
+    /// and records the resulting positions in ID order. Logs the frame and its weather when due.
     /// </summary>
     void Step();
 

@@ -373,6 +373,52 @@ Wind direction, wind speed, and air temperature were single floats for the whole
 - The demo preset uses constant functions with the same values as before: no wind and -20.00 °C. Its code now ends in `y0y0y0zn7D0`.
 - No random draws were added, so the draw sequence is unchanged.
 
+## Optional state log and penguin kind in the parameters
+
+Runs can log every penguin's state per step to a file, for analysis outside the app. Penguin kinds now carry different state (body mass, temperature, later hunger or energy), so the log has to adapt to the kind.
+
+- `LoggingKind` (`None`, `Csv`, `Parquet`) is passed to `ISimulationEngine.CreateSimulation`. It is not part of the parameters or their code, because it does not change the run. `LoggerFactory` (registered in Autofac, like `PenguinFactory`) creates the logger; `None` gives `NullSimulationLogger`, which does nothing.
+- Penguins describe their own state through `ILoggable`, which `IPenguin` extends: `StateColumns` names the values and `WriteState(Span<double>)` copies them. Every penguin of a kind returns the same columns, and `Simulation` passes those of penguin 1 to the factory. The logger never knows the penguin types.
+- Every row starts with fixed base columns defined in `ChannelSimulationLogger`: step, wind speed, wind direction, temperature, penguin ID, R, and Q. The penguin's state columns follow. The initial placement is logged as step 0, so a run with N steps logs N + 1 steps.
+- Writing happens on a background task. `Log` copies the state into a pooled array on the simulation thread, because the penguins change it in the next step, and passes it with the step's weather and positions through a bounded channel of 64 steps. Positions are not copied, because recorded frames never change. When the writer falls behind, `Log` waits, so memory stays bounded at the planned 3000 penguins and 180,000 steps. The background task starts with the first `Log`, after the derived constructor has opened the file. A writer error completes the channel with that exception, so `Log` and `Dispose` fail instead of blocking.
+- `CsvSimulationLogger` writes to `logs/csv/run_<date>_<time>.csv` with the invariant culture, since the comma is the separator and the system culture may use a decimal comma. `ParquetSimulationLogger` writes to `logs/parquet/run_<date>_<time>.parquet` with typed columns (step `int`, ID and position `ushort`, weather and state `double`) and row groups of whole steps, about 1,000,000 rows each. File names include milliseconds and are opened with `CreateNew`, so runs never overwrite each other. Paths are relative to the working directory.
+- `ISimulation` and `SimulationEngine` are disposable. `CreateSimulation` creates the new run first and then disposes the old one, so invalid parameters keep the active run. Disposing waits until the log is completely written; Autofac disposes the engine with the container in `Program.cs`.
+- `PenguinKind` moved from a `CreateSimulation` argument into `ISimulationParameters`, so a code now replays the same penguin kind. The code has eleven segments; the kind is the sixth, after the distribution. All earlier codes are rejected, and the demo code changes accordingly. `Validate()` rejects undefined kinds. The parameter form asks for the kind as field 5 of 9, by number or name, listing the choices from the enum.
+- The UI first used `LoggingKind.None` for every run; see the next section for the logging prompt.
+- Logging draws no random numbers, and the draw sequence is unchanged. Existing runs differ only because their codes must be re-entered with the new segment.
+
+## Logging chosen in the UI and a random placeholder penguin
+
+- Both forms now ask how the run is logged: 0 None, 1 Csv, 2 Parquet. `FormPrompt.AskLoggingKind` holds the prompt, and maps the numbers explicitly, so reordering `LoggingKind` cannot change their meaning. The parameter form asks it as field 10 of 10 and returns it next to the parameters, as `(Parameters, LoggingKind)`. The code form first decodes the code with `ISimulationParametersCodec` (which also validates it), so a wrong code is reported before the logging question; Escape at the logging question goes back to the code. The choice is not part of the parameter code, because logging does not change the run and a replay can use another format.
+- The demo and the redirected overview never log (`SimulationSession.DemoLoggingKind`), so profiling runs write no files.
+- `DumbThermoPenguin` no longer approaches the center. Each step it picks one of its neighbor cells or its own cell with the same chance and stays when the picked cell is taken. A move lowers body temperature and mass by a share of the gap between body and air temperature, scaled up by the wind speed. Every penguin on a neighbor cell of its new cell then adds 0.02 °C, up to 40 °C, so a penguin that cannot move does not warm up forever. Its cell is not counted as a neighbor of the cell it moves to.
+- Exception to the reproducibility rule: as a placeholder, `DumbThermoPenguin` draws from `Random.Shared`, as agreed with the user. Runs with this kind do not replay from their code. `CenterApproaching` runs and all placement draws are unchanged. A real kind that moves at random needs the shared `_random` passed to `Move`.
+- `PengSim.BL` now makes its internals visible to `PengSim.BL.Tests`, so the penguin's `Move` and `WriteState` can be tested directly.
+- `logs/` was added to the `.gitignore`, which now sits at the repo root, so log folders are ignored wherever the app runs. Logs are written relative to the working directory.
+
+## Logging only every Nth step
+
+- `ISimulationEngine.CreateSimulation` takes a `logInterval` next to the `LoggingKind`. Only steps that are a multiple of it are logged: 1 logs every step, 10 logs steps 0, 10, 20, and so on. Like the kind, it is not part of the parameter code, because it does not change the run. Values below 1 throw an `ArgumentOutOfRangeException` before any file is created.
+- `Simulation.LogIfDue` skips the other steps before they reach the logger, so a skipped step costs no state copy, pooled array, or channel entry. The loggers are unchanged; the `step` column already holds the real step index, so the gaps are visible in the file.
+- The last step is always logged, so the final state is in every log, even when it is not a multiple of the interval. With 1005 steps and an interval of 10, the log holds steps 0, 10, …, 1000 and 1005. The last interval can therefore be shorter than the others. This was first left out to keep the steps evenly spaced, and then added on request.
+- UI: `FormPrompt.AskLoggingKind` became `AskLogging`. After the kind it asks "Log every Nth step" from 1 to the run's step count, unless the kind is None. The parameter form asks both under field 10; the code form asks them after the code decoded, using the decoded step count. The demo uses kind None and interval 1.
+- `SimulationEngineTests` checks that intervals below 1 are rejected without replacing the run, and that the interval does not change how many frames a run records. A temporary test confirmed that a 25-step CSV run with interval 10 logs exactly steps 0, 10 and 20.
+
+## Placeholder penguin removed
+
+`DumbThermoPenguin`, its `PenguinKind.DumbThermo` entry, and its tests were removed. It only served to test the state log with a kind that has state columns. With it, the `Random.Shared` exception to the reproducibility rule is gone, and every run replays from its code again. Codes with penguin kind 1 are now rejected as an unknown kind. `CenterApproaching` logs no state columns, so until a real kind with state exists, logs hold only the base columns. `InternalsVisibleTo` for the test project was removed with the tests that needed it.
+
+## Penguin start distributions as strategies
+
+- Placement now draws its cells from an `IPenguinDistribution` instead of calling `IHexMap.GetRandomPosition` directly. Choosing where penguins tend to start is not map geometry, so it does not belong in `HexMap`; each distribution is its own class in `Model/Distributions`. `GetRandomPosition` stays on the map as a geometry primitive.
+- `PenguinDistribution` gained `Cluster` (value 1). `PenguinDistributionFactory` (singleton in `SimulationModule`, behind `IPenguinDistributionFactory`) creates the matching class from the kind, the map, and the run's random source. Distributions that need randomness take the `Random` in their constructor, so `Sample()` has no parameters.
+- `SimulationEngine.CreateRun` now validates the parameters, creates the `HexMap` and the run's `Random` seeded from the parameters, creates the distribution, and hands all three to `Simulation`. The engine builds them because the distribution needs the map and the random source before the run exists. `Simulation` keeps the same `Random` in `_random`, so placement and the move order still draw from one shared source in the same order. `Simulation` no longer validates on its own; it expects validated parameters.
+- `UniformDistribution.Sample` calls `map.GetRandomPosition(random)`, so uniform runs draw exactly as before and existing codes replay unchanged. `ClusterDistribution` sorts every map cell by distance to (m/2, m/2), with m = min(MaxQ, MaxR), and hands them out closest first. It draws nothing from the run's `Random`, so it never repeats a cell and placement never rejects.
+- `Normal` and `MultiCluster` were dropped again before they were implemented, to keep the scope to `Uniform` and `Cluster`. `Cluster` therefore has value 1 instead of 2.
+- The `PenguinDistribution` enum moved to `Model/Distributions` (namespace `PengSim.BL.Model.Distributions`) next to its strategies, and `SimulationParameters` moved to `Model` (namespace `PengSim.BL.Model`). The empty `Model/Parameters` folder is gone, so folders and namespaces match again.
+- Tests that used distribution 1 as an unknown value now use 255 (`FF` in the codec test).
+- `SimulationParameterForm` asks for the start distribution as field 5 of 11, by number or name, right after the population. The penguin kind and the distribution share one generic prompt, `AskChoice<TEnum>`, that lists the enum's values, so new distributions or kinds appear without changing the form.
+
 ## 2026-12-03 — Plan movement before resolving conflicts
 
 Simulation.Step samples the weather once and shares the previous read-only frame with all penguins. Parallel.For ranks seven choices per ID. The demo prefers fewer hex steps to the center, then standing still over a sideways move, then shorter straight-line distance. The map's neighbor order breaks exact ties. Missing edge neighbors occupy trailing null slots.
@@ -380,3 +426,5 @@ Simulation.Step samples the weather once and shares the previous read-only frame
 Only the sequential resolution phase changes occupancy. Unprocessed penguins retain their cells until their turn, and vacated cells become available immediately. Placement and the per-step shuffle consume the same seeded random draws as before. Preference tuples expire after the step. History retains only the resulting positions in ID order.
 
 Move planning caps its parallel workers at the detected number of physical CPU cores minus two, with a minimum of one. This follows the headless benchmark on the 12-core development machine, where ten workers gave the fastest median complete step for 10,000 penguins. Core topology is queried once. If it is unavailable, planning uses one worker.
+
+The recording phase passes the resolved position snapshot and the frozen weather to the interval logger, so logged frames match playback for both uniform and clustered starts.

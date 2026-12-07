@@ -1,12 +1,11 @@
 using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
-using PengSim.BL.Model.Parameters;
-using PengSim.BL.Model.Penguins;
+using PengSim.BL.Model.Logger;
 
 namespace PengSim.BL.Model;
 
-/// <summary>Owns the penguins, working occupancy, and recorded positions of one run.</summary>
+/// <summary>Owns the penguins, working occupancy, recorded positions, and state log of one run.</summary>
 internal sealed class Simulation : ISimulation
 {
     private const int ReservedPhysicalCores = 2;
@@ -27,8 +26,17 @@ internal sealed class Simulation : ISimulation
     /// <summary>The penguin IDs in the order they move in the current step, reshuffled before each step.</summary>
     private readonly ushort[] _moveOrder;
 
-    /// <summary>The kind every penguin in this run is created as.</summary>
-    private readonly PenguinKind _penguinKind;
+    /// <summary>Draws the start cells of this run's penguins from <see cref="_random"/>.</summary>
+    private readonly IPenguinDistribution _distribution;
+
+    /// <summary>Creates the penguins of this run during placement.</summary>
+    private readonly IPenguinFactory _penguinFactory;
+
+    /// <summary>Logs the penguins' state of this run; does nothing for <see cref="LoggingKind.None"/>.</summary>
+    private readonly ISimulationLogger _logger;
+
+    /// <summary>Only steps that are a multiple of this, and the last step, are logged, so 1 logs every step.</summary>
+    private readonly int _logInterval;
 
     /// <summary>The penguins by ID, starting at 1.</summary>
     private readonly Dictionary<ushort, IPenguin> _penguins = [];
@@ -55,16 +63,29 @@ internal sealed class Simulation : ISimulation
     public IWeatherProvider Weather { get; }
 
     /// <summary>
-    /// Validates the parameters, creates the map, and places penguins of <paramref name="penguinKind"/>
-    /// as frame zero. Throws an <see cref="ArgumentException"/> when the parameters are invalid.
+    /// Places penguins of the parameters' kind, created by <paramref name="penguinFactory"/>, on cells drawn from
+    /// <paramref name="distribution"/>, as frame zero. Then creates the run's logger of
+    /// <paramref name="loggingKind"/> through <paramref name="loggerFactory"/> and logs frame zero as step 0.
+    /// Later steps are logged when they are a multiple of <paramref name="logInterval"/> or the last step.
+    /// Expects validated parameters, a map of their sides, a random source seeded from their seed that
+    /// <paramref name="distribution"/> also draws from, and a <paramref name="logInterval"/> of at least 1.
     /// </summary>
-    public Simulation(ISimulationParameters parameters, PenguinKind penguinKind)
+    public Simulation(
+        ISimulationParameters parameters,
+        IHexMap map,
+        Random random,
+        IPenguinDistribution distribution,
+        IPenguinFactory penguinFactory,
+        ISimulationLoggerFactory loggerFactory,
+        LoggingKind loggingKind,
+        int logInterval)
     {
-        parameters.Validate();
         Parameters = parameters;
-        _penguinKind = penguinKind;
-        _map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
-        _random = new Random(parameters.Seed);
+        _logInterval = logInterval;
+        _penguinFactory = penguinFactory;
+        _map = map;
+        _random = random;
+        _distribution = distribution;
         _moveOrder = new ushort[parameters.PenguinPopulation];
         Weather = new WeatherProvider(parameters.WindDirection, parameters.WindSpeed, parameters.Temperature);
 
@@ -72,6 +93,9 @@ internal sealed class Simulation : ISimulation
         Frames = _frames.AsReadOnly();
         Penguins = new ReadOnlyDictionary<ushort, IPenguin>(_penguins);
         PlacePenguins();
+
+        _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
+        LogIfDue(0, Weather.GetWeather(0), _frames[0].Positions);
     }
 
     /// <inheritdoc />
@@ -80,7 +104,7 @@ internal sealed class Simulation : ISimulation
         var state = FreezeStepState();
         var preferences = PlanDesiredMoves(state.Frame, state.Weather);
         var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
-        RecordStep(positions);
+        RecordStep(positions, state.Weather);
     }
 
     /// <inheritdoc />
@@ -92,6 +116,13 @@ internal sealed class Simulation : ISimulation
             Step();
             recordedSteps++;
         }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Waits until the logger has written every logged step and closed its file.</remarks>
+    public void Dispose()
+    {
+        _logger.Dispose();
     }
 
     private (ISimulationStep Frame, Weather Weather) FreezeStepState()
@@ -152,62 +183,47 @@ internal sealed class Simulation : ISimulation
         throw new InvalidOperationException("The preferences must include the penguin's current cell.");
     }
 
-    private void RecordStep(PenguinPosition[] positions)
+    private void RecordStep(PenguinPosition[] positions, Weather weather)
     {
-        _frames.Add(new SimulationStep(_map, Array.AsReadOnly(positions)));
+        var recordedPositions = Array.AsReadOnly(positions);
+        _frames.Add(new SimulationStep(_map, recordedPositions));
+        LogIfDue(_frames.Count - 1, weather, recordedPositions);
     }
 
     /// <summary>
-    /// Brute-force placement: draws seeded random cells on the map and keeps those
+    /// Logs <paramref name="step"/> when it is a multiple of <see cref="_logInterval"/> or the last step of
+    /// the run, so the final state is always in the log. Skipped steps never reach the logger, so they cost no
+    /// state copy.
+    /// </summary>
+    private void LogIfDue(int step, Weather weather, IReadOnlyList<PenguinPosition> positions)
+    {
+        if (step % _logInterval != 0 && step != Parameters.SimulatedSteps)
+        {
+            return;
+        }
+
+        _logger.Log(step, weather, positions, Penguins);
+    }
+
+    /// <summary>
+    /// Brute-force placement: draws cells from the run's distribution and keeps those
     /// that are still empty, until the population is placed.
     /// </summary>
     private void PlacePenguins()
     {
-        if (Parameters.PenguinDistribution != PenguinDistribution.Uniform)
-        {
-            throw new NotSupportedException($"Distribution {Parameters.PenguinDistribution} is not implemented.");
-        }
-
         while (_penguins.Count < Parameters.PenguinPopulation)
         {
-            var position = _map.GetRandomPosition(_random);
-            if (!_occupiedCells.Contains(position))
+            var position = _distribution.Sample();
+            if (!_occupiedCells.Add(position))
             {
-                AddPenguin(position);
+                continue;
             }
-        }
-    }
 
-    /// <summary>
-    /// Adds a penguin with the next ID at <paramref name="position"/> in frame zero.
-    /// Throws when a step was already recorded, the population limit is reached,
-    /// or the cell is off the map or occupied.
-    /// </summary>
-    private void AddPenguin(PenguinPosition position)
-    {
-        if (_frames.Count > 1)
-        {
-            throw new InvalidOperationException("Place penguins before the first iteration.");
+            var id = (ushort)(_penguins.Count + 1);
+            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id);
+            _penguins.Add(id, penguin);
+            _initialPositions.Add(position);
+            _moveOrder[id - 1] = id;
         }
-
-        if (_penguins.Count >= ISimulationEngine.MaxPenguins)
-        {
-            throw new InvalidOperationException($"A simulation supports at most {ISimulationEngine.MaxPenguins} penguins.");
-        }
-
-        if (!_map.Contains(position.Q, position.R))
-        {
-            throw new ArgumentOutOfRangeException(nameof(position), position, "The cell is not on the map.");
-        }
-
-        if (!_occupiedCells.Add(position))
-        {
-            throw new InvalidOperationException("The cell already contains a penguin.");
-        }
-
-        var id = (ushort)(_penguins.Count + 1);
-        _penguins.Add(id, PenguinFactory.Instance.Create(_penguinKind, id));
-        _initialPositions.Add(position);
-        _moveOrder[id - 1] = id;
     }
 }

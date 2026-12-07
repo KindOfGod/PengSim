@@ -1,7 +1,8 @@
 using PengSim.BL.Contracts;
 using PengSim.BL.Model;
 using PengSim.BL.Model.Environment;
-using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Distributions;
+using PengSim.BL.Model.Logger;
 using PengSim.BL.Model.Penguins;
 using PengSim.BL.Serialization;
 
@@ -21,11 +22,14 @@ public sealed class MovementPlanningTests
         {
             SideA = side, SideB = side, SideC = side,
             Seed = seed, PenguinPopulation = population, SimulatedSteps = 8,
+            PenguinKind = PenguinKind.CenterApproaching,
             PenguinDistribution = PenguinDistribution.Uniform,
             WindDirection = calm, WindSpeed = calm, Temperature = calm
         };
-        ISimulationEngine engine = new SimulationEngine(new SimulationParametersCodec(new EnvironmentFunctionFactory()));
-        engine.CreateSimulation(parameters, PenguinKind.CenterApproaching);
+        using var engine = new SimulationEngine(
+            new SimulationParametersCodec(new EnvironmentFunctionFactory()),
+            new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());
+        engine.CreateSimulation(parameters, LoggingKind.None, 1);
         var map = engine.Iterations[0].Map;
         var random = new Random(seed);
         var occupied = new HashSet<PenguinPosition>();

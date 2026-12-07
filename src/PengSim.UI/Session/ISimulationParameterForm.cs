@@ -1,4 +1,5 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model.Logger;
 
 namespace PengSim.UI.Session;
 
@@ -6,9 +7,9 @@ namespace PengSim.UI.Session;
 internal interface ISimulationParameterForm
 {
     /// <summary>
-    /// Prompts for the parameters on <paramref name="screen"/>, pre-filled from
-    /// <paramref name="defaults"/>, and assigns a random placement seed. Returns null
-    /// when the user goes back with Escape. The result is not validated yet.
+    /// Prompts for the parameters on <paramref name="screen"/> and assigns a random placement seed, then asks
+    /// how the run is logged and every how many steps. Returns null when the user goes back with Escape.
+    /// The parameters are not validated yet, and the logging answers are not part of them.
     /// </summary>
-    ISimulationParameters? Read(ISessionScreen screen);
+    (ISimulationParameters Parameters, LoggingKind LoggingKind, int LogInterval)? Read(ISessionScreen screen);
 }

@@ -6,7 +6,15 @@ namespace PengSim.BL.Model.Penguins;
 /// <summary>A penguin that steps toward the center of the map whenever a closer cell is free.</summary>
 public sealed class CenterApproachingPenguin : Penguin
 {
+    /// <inheritdoc />
+    public override IReadOnlyList<string> StateColumns => [];
+
     internal CenterApproachingPenguin(ushort id) : base(id)
+    {
+    }
+
+    /// <inheritdoc />
+    public override void WriteState(Span<double> values)
     {
     }
 

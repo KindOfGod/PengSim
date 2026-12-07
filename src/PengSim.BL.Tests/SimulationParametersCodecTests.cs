@@ -1,6 +1,8 @@
 using PengSim.BL.Contracts;
+using PengSim.BL.Model;
+using PengSim.BL.Model.Distributions;
 using PengSim.BL.Model.Environment;
-using PengSim.BL.Model.Parameters;
+using PengSim.BL.Model.Penguins;
 using PengSim.BL.Serialization;
 
 namespace PengSim.BL.Tests;
@@ -8,8 +10,9 @@ namespace PengSim.BL.Tests;
 public sealed class SimulationParametersCodecTests
 {
     private const char Delimiter = 'y';
-    private const int WindDirectionSegment = 7;
-    private const int TemperatureSegment = 9;
+    private const int PenguinKindSegment = 5;
+    private const int WindDirectionSegment = 8;
+    private const int TemperatureSegment = 10;
 
     private static readonly SimulationParameters ValidParameters = new()
     {
@@ -18,6 +21,7 @@ public sealed class SimulationParametersCodecTests
         SideC = 5,
         PenguinPopulation = 12,
         PenguinDistribution = PenguinDistribution.Uniform,
+        PenguinKind = PenguinKind.CenterApproaching,
         Seed = 42,
         SimulatedSteps = 7,
         WindDirection = new ConstantFunction(27150),
@@ -37,6 +41,7 @@ public sealed class SimulationParametersCodecTests
             SideC = 125,
             PenguinPopulation = 500,
             PenguinDistribution = PenguinDistribution.Uniform,
+            PenguinKind = PenguinKind.CenterApproaching,
             Seed = 0,
             SimulatedSteps = 1_000,
             WindDirection = new ConstantFunction(0),
@@ -179,7 +184,15 @@ public sealed class SimulationParametersCodecTests
     [Fact]
     public void Decode_rejects_an_unknown_distribution()
     {
-        var code = ReplaceSegment(_codec.Encode(ValidParameters), 4, "1");
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), 4, "FF");
+
+        Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
+    }
+
+    [Fact]
+    public void Decode_rejects_an_unknown_penguin_kind()
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, "FF");
 
         Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
     }

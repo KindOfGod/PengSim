@@ -1,0 +1,268 @@
+{
+  "author": {
+    "email": "amrdc-help@ssec.wisc.edu",
+    "name": "Antarctic Meteorological Research and Data Center"
+  },
+  "description": "These files contain monthly observational data that have been quality-controlled using semi-automated computer programs as well as oversight by our staff. The filenames are prefixed with a label identifying one of three different observation intervals - ten minute (10min),  one hour (1hr), and three hour (3hr). The rest of the filename consists of a standardized string composed of (in order) a three-letter code to indicate the station, the year, the month, and the frequency of the data (e.g. 3hr-[III][YYYY][MM]q3h.txt for three-hourly data).\r\n\r\nEach set of daily observations begins at 0000 UTC. The hourly data are recorded at the top of every hourly interval: i.e. at 0000 UTC, 0100 UTC, 0200 UTC, 0300 UTC, etc. for the one-hour data; and at 0000 UTC, 0300 UTC, 0600, etc. for the three-hour data.\r\n\r\nThe data files contain a two-line header that gives the year, month, 3 letter ID, Argos ID, and station name in the first line; and latitude, longitude, and elevation in the second line. The columns are organized in the following order:\r\n\r\n* Year \r\n* Julian day \r\n* Month \r\n* Day \r\n* Observation time (UTC)\r\n* Temperature (C) \r\n* Pressure (hPa) \r\n* Wind Speed (m/s) \r\n* Wind Direction (deg)\r\n* Relative Humidity (%) \r\n* Delta-T (C)",
+  "extras": {
+    "Categories": "<span name=\"AWS\">Automatic Weather Station</span>",
+    "Citation": "Antarctic Meteorological Research and Data Center, 2025: Manuela Automatic Weather Station, 2025 quality-controlled observational data. AMRDC Data Repository, accessed DD-MM-YYYY, https://doi.org/10.48567/wkw6-9k28.",
+    "Data Quality": "Quality-controlled",
+    "Format": "Text",
+    "Instruments": "Automatic Weather Station",
+    "NSF Award(s)": 1924730,
+    "Principal Investigator(s)": "Matthew Lazzara, Lee Welhouse",
+    "Status": "Completed",
+    "identifier": "https://doi.org/10.48567/wkw6-9k28",
+    "spatial": {
+      "coordinates": [
+        163.687,
+        -74.946
+      ],
+      "type": "Point"
+    },
+    "spatial_text": "Reeves Glacier",
+    "temporal_end": "2025-12-31",
+    "temporal_start": "2025-01-01"
+  },
+  "keywords": [
+    "Automatic weather stations",
+    "Barometric pressure",
+    "Humidity",
+    "Temperature",
+    "Weather data recorders",
+    "Wind"
+  ],
+  "license": {
+    "title": "Creative Commons Attribution 4.0",
+    "type": "CC-BY-4.0",
+    "url": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "metadata_modified": "2026-11-21T18:37:10.135950",
+  "name": "manuela-automatic-weather-station-2025-quality-controlled-observational-data",
+  "resources": [
+    {
+      "format": "TXT",
+      "name": "10min-mla202501q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/09d8183b-f6aa-4baf-9301-29f2e1c9f2a5/download/10min-mla202501q10.txt",
+      "title": "10min-mla202501q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202502q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/d82bd8ec-0cd7-44f6-afef-69c6ab0454a7/download/10min-mla202502q10.txt",
+      "title": "10min-mla202502q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202503q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/0ea80628-6a35-4409-bf42-51832b0cfe0d/download/10min-mla202503q10.txt",
+      "title": "10min-mla202503q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202504q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/4b125575-9487-40e0-9e67-e05d36ced887/download/10min-mla202504q10.txt",
+      "title": "10min-mla202504q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202505q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/b16e87a8-0df4-44a3-8d84-a2f9ccebbccb/download/10min-mla202505q10.txt",
+      "title": "10min-mla202505q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202506q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/e4d61103-883e-4ad4-bcef-535bf3a774b6/download/10min-mla202506q10.txt",
+      "title": "10min-mla202506q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202507q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/ba6c9391-8b04-426e-8820-b1b2ed6ca626/download/10min-mla202507q10.txt",
+      "title": "10min-mla202507q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202508q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/fdf395ad-690f-4cc7-898f-ef9a20ed5528/download/10min-mla202508q10.txt",
+      "title": "10min-mla202508q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202509q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/6e37bb4e-a7bc-43d3-857c-91ae026d2413/download/10min-mla202509q10.txt",
+      "title": "10min-mla202509q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202510q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/d297fbab-389b-4ac5-a0de-47ca508a14b2/download/10min-mla202510q10.txt",
+      "title": "10min-mla202510q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202511q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/67e3197e-10c5-4077-adce-978cf9bc98c8/download/10min-mla202511q10.txt",
+      "title": "10min-mla202511q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "10min-mla202512q10-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/23326079-6f3e-4a62-a928-1e94351e4956/download/10min-mla202512q10.txt",
+      "title": "10min-mla202512q10.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202501q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/e5c17ca3-aabe-4c0e-94d0-9522d78eda5e/download/1hr-mla202501q1h.txt",
+      "title": "1hr-mla202501q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202502q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/1c167548-799d-4156-833e-2c3b15fa910b/download/1hr-mla202502q1h.txt",
+      "title": "1hr-mla202502q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202503q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/bd56e8b8-cb9f-41a8-99ba-0edfef03347d/download/1hr-mla202503q1h.txt",
+      "title": "1hr-mla202503q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202504q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/c69334d4-ff45-4718-8393-85ead2a6ecc0/download/1hr-mla202504q1h.txt",
+      "title": "1hr-mla202504q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202505q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/915918c0-f4e8-445f-b776-a6602d58e3e5/download/1hr-mla202505q1h.txt",
+      "title": "1hr-mla202505q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202506q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/1686abea-7dff-4e40-8c2d-dab1425724a5/download/1hr-mla202506q1h.txt",
+      "title": "1hr-mla202506q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202507q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/7d224882-0b4a-4774-bb41-1b9c0b62d45d/download/1hr-mla202507q1h.txt",
+      "title": "1hr-mla202507q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202508q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/4d596552-2b0e-40bd-979c-8611596f4f8b/download/1hr-mla202508q1h.txt",
+      "title": "1hr-mla202508q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202509q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/670d85e7-3baf-4819-b5ac-88f7dd676acc/download/1hr-mla202509q1h.txt",
+      "title": "1hr-mla202509q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202510q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/e4ce782a-f19c-48f1-bfe5-0e76b9b9eacb/download/1hr-mla202510q1h.txt",
+      "title": "1hr-mla202510q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202511q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/ad7e74d6-5616-4fc0-82bc-bdbb1ce40e5f/download/1hr-mla202511q1h.txt",
+      "title": "1hr-mla202511q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "1hr-mla202512q1h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/794d6306-1807-4ba5-bc23-3c5af87dd43a/download/1hr-mla202512q1h.txt",
+      "title": "1hr-mla202512q1h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202501q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/a464c538-9fba-4003-b58b-e1b6e331417a/download/3hr-mla202501q3h.txt",
+      "title": "3hr-mla202501q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202502q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/2c933522-01df-4954-9700-f20dfff8373f/download/3hr-mla202502q3h.txt",
+      "title": "3hr-mla202502q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202503q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/31f6fb57-9501-4215-8929-52a72235e0ee/download/3hr-mla202503q3h.txt",
+      "title": "3hr-mla202503q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202504q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/a911e762-1b8d-44e6-ac25-5d401067d28a/download/3hr-mla202504q3h.txt",
+      "title": "3hr-mla202504q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202505q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/2ca0424a-c91c-4b3d-b4f4-af6d18ce7c50/download/3hr-mla202505q3h.txt",
+      "title": "3hr-mla202505q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202506q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/a4c143c8-7c38-44a2-8b49-2bcf3d8754d6/download/3hr-mla202506q3h.txt",
+      "title": "3hr-mla202506q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202507q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/7a4caf4a-fcab-4b3c-9411-e879900603f1/download/3hr-mla202507q3h.txt",
+      "title": "3hr-mla202507q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202508q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/7de69c2d-d51f-4379-b52d-b238eb28cf0e/download/3hr-mla202508q3h.txt",
+      "title": "3hr-mla202508q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202509q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/2d9f316d-94cc-4216-909b-d15c44d80f01/download/3hr-mla202509q3h.txt",
+      "title": "3hr-mla202509q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202510q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/b9d0efeb-4cfe-4a1f-9f49-c457bcc9dbff/download/3hr-mla202510q3h.txt",
+      "title": "3hr-mla202510q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202511q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/b47a20b6-5966-4ad4-86eb-7cc4f0fea7c6/download/3hr-mla202511q3h.txt",
+      "title": "3hr-mla202511q3h.txt"
+    },
+    {
+      "format": "TXT",
+      "name": "3hr-mla202512q3h-txt",
+      "path": "https://amrdcdata.ssec.wisc.edu/dataset/5cdee510-e5ff-4624-a4b2-d5139fbf85ac/resource/694b6c94-10a3-4982-a7c0-40fc74bfc070/download/3hr-mla202512q3h.txt",
+      "title": "3hr-mla202512q3h.txt"
+    }
+  ],
+  "sources": [
+    {
+      "name": "Matthew Lazzara, Lee Welhouse"
+    }
+  ],
+  "title": "Manuela Automatic Weather Station, 2025 quality-controlled observational data.",
+  "version": "2026-02"
+}

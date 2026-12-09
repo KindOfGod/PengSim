@@ -9,8 +9,7 @@ public readonly record struct BodyState(double MassKg, double CoreCelsius, doubl
 public readonly record struct ThermalSite(
     double AirCelsius,
     double WindMetersPerSecond,
-    int NeighborCount,
-    double SolarWattsPerSquareMeter);
+    int NeighborCount);
 
 /// <summary>The physical and energy accounts of one minute at a particular site.</summary>
 public readonly record struct MinuteBalance(
@@ -54,19 +53,15 @@ public static class ThermalBalance
     private const double NeighborWarmingFraction = 0.16;
     private const double DirectWindReduction = 0.75;
     private const double BasalEvaporationWatts = 5.76;
-    private const double SolarAbsorptance = 0.55;
-    private const double ProjectedAreaFraction = 0.25;
-    private const double FullRingShadeFraction = 0.50;
     private static readonly double ReferenceArea = Area(ReferenceMassKg);
 
-    public static ThermalSite Site(Weather weather, int neighborCount, bool upwindOccupied,
-        double solarWattsPerSquareMeter = 0)
+    public static ThermalSite Site(Weather weather, int neighborCount, bool upwindOccupied)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(neighborCount);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(neighborCount, 6);
         var warming = NeighborWarmingFraction * (TargetCelsius - weather.TemperatureCelsius) * neighborCount / 6;
         var wind = weather.WindSpeedMetersPerSecond * (upwindOccupied ? 1 - DirectWindReduction : 1);
-        return new ThermalSite(weather.TemperatureCelsius + warming, wind, neighborCount, solarWattsPerSquareMeter);
+        return new ThermalSite(weather.TemperatureCelsius + warming, wind, neighborCount);
     }
 
     public static double MovementJoules(BodyState body)
@@ -134,8 +129,6 @@ public static class ThermalBalance
     private static double DryLoss(ThermalSite site, double core, double area)
     {
         var conductance = StillAirConductance + WindConductanceSlope * site.WindMetersPerSecond;
-        var solar = SolarAbsorptance * ProjectedAreaFraction * area * site.SolarWattsPerSquareMeter
-            * (1 - FullRingShadeFraction * site.NeighborCount / 6);
-        return area * conductance * (core - site.AirCelsius) - solar;
+        return area * conductance * (core - site.AirCelsius);
     }
 }

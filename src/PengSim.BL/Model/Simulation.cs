@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Logger;
-using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Model;
 
@@ -51,10 +50,7 @@ internal sealed class Simulation : ISimulation
     /// <summary>The recorded frames, starting with the initial placement.</summary>
     private readonly List<ISimulationStep> _frames = [];
 
-    private readonly ThermalColonyStep? _thermalStep;
-
-    /// <inheritdoc />
-    public bool IsExhausted => _thermalStep?.IsExhausted == true;
+    private readonly ISettledPenguin[] _settledPenguins;
 
     /// <inheritdoc />
     public IReadOnlyList<ISimulationStep> Frames { get; }
@@ -87,10 +83,6 @@ internal sealed class Simulation : ISimulation
         int logInterval)
     {
         Parameters = parameters;
-        if (parameters.PenguinKind == PenguinKind.Thermal)
-        {
-            _thermalStep = new ThermalColonyStep();
-        }
         _logInterval = logInterval;
         _penguinFactory = penguinFactory;
         _map = map;
@@ -103,36 +95,21 @@ internal sealed class Simulation : ISimulation
         Frames = _frames.AsReadOnly();
         Penguins = new ReadOnlyDictionary<ushort, IPenguin>(_penguins);
         PlacePenguins();
+        _settledPenguins = _penguins.Values.OfType<ISettledPenguin>().OrderBy(penguin => penguin.Id).ToArray();
 
-        var initialWeather = Weather.GetWeather(0);
-        if (_thermalStep is not null)
-        {
-            foreach (var penguin in _penguins.Values.Cast<IThermalPenguin>())
-            {
-                penguin.InitializeSite(_map, _initialPositions[penguin.Id - 1], _occupiedCells, initialWeather);
-            }
-        }
         _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
+        var initialWeather = Weather.GetWeather(0);
+        ObservePositions(null, _initialPositions, initialWeather);
         LogIfDue(0, initialWeather, _frames[0].Positions);
     }
 
     /// <inheritdoc />
     public void Step()
     {
-        if (IsExhausted)
-        {
-            return;
-        }
         var state = FreezeStepState();
-        if (_thermalStep is not null)
-        {
-            var thermalPositions = _thermalStep.Advance(_map, state.Frame.Positions, Penguins, _occupiedCells,
-                _moveOrder, _random, state.Weather, Parameters.ThermalRules);
-            RecordStep(thermalPositions, state.Weather);
-            return;
-        }
         var preferences = PlanDesiredMoves(state.Frame, state.Weather);
         var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
+        ObservePositions(state.Frame.Positions, positions, state.Weather);
         RecordStep(positions, state.Weather);
     }
 
@@ -140,7 +117,7 @@ internal sealed class Simulation : ISimulation
     public void Exec()
     {
         var recordedSteps = _frames.Count - 1;
-        while (recordedSteps < Parameters.SimulatedSteps && !IsExhausted)
+        while (recordedSteps < Parameters.SimulatedSteps)
         {
             Step();
             recordedSteps++;
@@ -212,6 +189,16 @@ internal sealed class Simulation : ISimulation
         throw new InvalidOperationException("The preferences must include the penguin's current cell.");
     }
 
+    private void ObservePositions(IReadOnlyList<PenguinPosition>? previous, IReadOnlyList<PenguinPosition> positions,
+        Weather weather)
+    {
+        foreach (var penguin in _settledPenguins)
+        {
+            var index = penguin.Id - 1;
+            penguin.ObservePosition(_map, previous?[index], positions[index], _occupiedCells, weather, _random);
+        }
+    }
+
     private void RecordStep(PenguinPosition[] positions, Weather weather)
     {
         var recordedPositions = Array.AsReadOnly(positions);
@@ -226,7 +213,7 @@ internal sealed class Simulation : ISimulation
     /// </summary>
     private void LogIfDue(int step, Weather weather, IReadOnlyList<PenguinPosition> positions)
     {
-        if (step % _logInterval != 0 && step != Parameters.SimulatedSteps && !IsExhausted)
+        if (step % _logInterval != 0 && step != Parameters.SimulatedSteps)
         {
             return;
         }

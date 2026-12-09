@@ -1,53 +1,95 @@
 using System.Numerics;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
+using ThermalCost = (bool Unaffordable, bool Exhausted, double CoreError, double EnergyJoules);
 
 namespace PengSim.BL.Model.Penguins;
 
-/// <summary>Local candidate generation, sensing and deterministic/replayable movement choices.</summary>
+/// <summary>Ranks a single hex step using the agent's heat budget, perceived group and recent history.</summary>
 internal static class ThermalMovement
 {
-    internal readonly record struct Option(PenguinPosition Position, int Direction, bool Available,
-        ThermalSite Site, bool Affordable, bool Survives, double CoreError, double EnergyJoules)
-    {
-        internal int CompareCost(Option other)
-        {
-            var result = other.Affordable.CompareTo(Affordable);
-            if (result == 0)
-            {
-                result = other.Survives.CompareTo(Survives);
-            }
-            if (result == 0)
-            {
-                result = CoreError.CompareTo(other.CoreError);
-            }
-            if (result == 0)
-            {
-                result = EnergyJoules.CompareTo(other.EnergyJoules);
-            }
-            return result;
-        }
-    }
+    private const int HorizonMinutes = 5;
+    private const int SearchRadius = 30;
+    private const int SparseNeighborLimit = 2;
 
-    internal static int Evaluate(IHexMap map, PenguinPosition current, IReadOnlySet<PenguinPosition> occupied,
-        Weather weather, BodyState body, int horizon, Span<Option> options)
+    private readonly record struct Option(PenguinPosition Position, int Direction, int TieOrder,
+        bool Vacant, ThermalCost Cost);
+
+    internal static DesiredMoves Rank(IHexMap map, PenguinPosition current,
+        IReadOnlySet<PenguinPosition> occupied, Weather weather, BodyState body, bool explore,
+        int[] directionOrder, out int rule)
     {
         var upwind = ThermalDirections.Upwind(weather.WindDirectionDegrees);
-        Span<PenguinPosition> cells = stackalloc PenguinPosition[7];
-        cells[0] = current;
-        var count = 1 + map.GetNeighbors(current, cells[1..]);
-        // Staying is option zero. Occupied destinations are also rated, so a blocked best direction is visible.
-        for (var index = 0; index < count; index++)
+        var site = Sense(map, current, current, occupied, weather, upwind, out _);
+        var stay = Cost(body, site, false);
+        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
+        var neighborCount = map.GetNeighbors(current, neighbors);
+        Span<Option> options = stackalloc Option[6];
+        var count = 0;
+        var uniform = true;
+        for (var index = 0; index < neighborCount; index++)
         {
-            var position = cells[index];
-            var direction = index == 0 ? -1 : ThermalDirections.Toward(current, position);
-            var site = Sense(map, position, current, occupied, weather, upwind, out _);
-            var moves = position != current;
-            var forecast = ThermalBalance.Forecast(body, site, moves, horizon);
-            options[index] = new Option(position, direction, !moves || !occupied.Contains(position),
-                site, forecast.IsAffordable, forecast.SurvivedHorizon, forecast.CoreError, forecast.EnergyJoules);
+            var position = neighbors[index];
+            var nextSite = Sense(map, position, current, occupied, weather, upwind, out _);
+            uniform &= nextSite == site;
+            var cost = Cost(body, nextSite, true);
+            if (!cost.Unaffordable && (stay.Exhausted || !cost.Exhausted))
+            {
+                var direction = ThermalDirections.Toward(current, position);
+                options[count++] = new Option(position, direction, Array.IndexOf(directionOrder, direction),
+                    !occupied.Contains(position), cost);
+            }
         }
-        return count;
+
+        options = options[..count];
+        rule = 1;
+        if (options.IsEmpty)
+        {
+            return (current, null, null, null, null, null, null);
+        }
+
+        var heading = -1;
+        if (explore)
+        {
+            rule = 4;
+        }
+        else
+        {
+            if ((site.NeighborCount <= SparseNeighborLimit || uniform) && occupied.Count > 1)
+            {
+                var shelter = ThermalBalance.Site(weather, 6, true);
+                if (Cost(body, shelter, true).CompareTo(stay) < 0)
+                {
+                    heading = CrowdDirection(map, current, occupied, directionOrder);
+                }
+            }
+            if (heading >= 0)
+            {
+                rule = 3;
+            }
+            else
+            {
+                var ideal = BestLocalOption(options);
+                if (ideal.Cost.CompareTo(stay) >= 0)
+                {
+                    return (current, null, null, null, null, null, null);
+                }
+                heading = ideal.Direction;
+            }
+        }
+
+        // The resolver can still accept an occupied target if its occupant leaves first.
+        // After the ideal, try angular detours. For an exploratory step, try the shuffled directions.
+        options.Sort(new DirectionComparer(heading));
+
+        Span<PenguinPosition?> choices = stackalloc PenguinPosition?[7];
+        choices.Clear();
+        for (var index = 0; index < options.Length; index++)
+        {
+            choices[index] = options[index].Position;
+        }
+        choices[options.Length] = current;
+        return (choices[0], choices[1], choices[2], choices[3], choices[4], choices[5], choices[6]);
     }
 
     internal static ThermalSite Sense(IHexMap map, PenguinPosition position, PenguinPosition self,
@@ -55,169 +97,119 @@ internal static class ThermalMovement
     {
         neighborMask = 0;
         Span<PenguinPosition> cells = stackalloc PenguinPosition[6];
-        var neighborCount = map.GetNeighbors(position, cells);
-        foreach (var neighbor in cells[..neighborCount])
+        var count = map.GetNeighbors(position, cells);
+        foreach (var neighbor in cells[..count])
         {
             if (neighbor != self && occupied.Contains(neighbor))
             {
                 neighborMask |= 1 << ThermalDirections.Toward(position, neighbor);
             }
         }
-        var count = BitOperations.PopCount((uint)neighborMask);
-        return ThermalBalance.Site(weather, count, (neighborMask & (1 << upwind)) != 0);
+        return ThermalBalance.Site(weather, BitOperations.PopCount((uint)neighborMask),
+            (neighborMask & (1 << upwind)) != 0);
     }
 
-    internal static int Select(ReadOnlySpan<Option> options, IHexMap map, IReadOnlySet<PenguinPosition> occupied,
-        int radius, bool explore, Random random, out int rule)
+    private static ThermalCost Cost(BodyState body, ThermalSite site, bool walk)
     {
-        rule = 1;
-        Span<int> free = stackalloc int[6];
-        var freeCount = 0;
-        for (var index = 1; index < options.Length; index++)
-        {
-            if (options[index].Available && options[index].Affordable &&
-                (!options[0].Survives || options[index].Survives))
-            {
-                free[freeCount++] = index;
-            }
-        }
-        if (freeCount == 0)
-        {
-            return 0;
-        }
-        free = free[..freeCount];
-        if (explore)
-        {
-            rule = 4;
-            return Draw(free, random);
-        }
-
-        if (LocallyUniform(options))
-        {
-            var heading = CrowdDirection(map, options[0].Position, occupied, radius, random);
-            if (heading >= 0)
-            {
-                rule = 3;
-                return NearestFree(options, free, heading, random);
-            }
-        }
-
-        var ideal = BestOption(options, random);
-        if (options[ideal].Available)
-        {
-            return ideal;
-        }
-        rule = 2;
-        return NearestFree(options, free, options[ideal].Direction, random);
+        var forecast = ThermalBalance.Forecast(body, site, walk, HorizonMinutes);
+        return (!forecast.IsAffordable, !forecast.SurvivedHorizon, forecast.CoreError, forecast.EnergyJoules);
     }
 
-    private static bool LocallyUniform(ReadOnlySpan<Option> options)
+    private static Option BestLocalOption(ReadOnlySpan<Option> options)
     {
-        // Compare site conditions before charging walking. Identical exposed cells would otherwise never tie with staying.
+        var best = options[0];
         foreach (var option in options[1..])
         {
-            if (option.Site != options[0].Site)
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static int BestOption(ReadOnlySpan<Option> options, Random random)
-    {
-        Span<int> ties = stackalloc int[7];
-        var count = 1;
-        ties[0] = 0;
-        for (var index = 1; index < options.Length; index++)
-        {
-            var best = options[ties[0]];
-            var comparison = options[index].CompareCost(best);
+            var comparison = option.Cost.CompareTo(best.Cost);
             if (comparison == 0)
             {
-                // Standing wins exact ties. Otherwise use a free equally good target ahead of a blocked one.
-                if (ties[0] == 0)
-                {
-                    continue;
-                }
-                comparison = best.Available.CompareTo(options[index].Available);
+                comparison = best.Vacant.CompareTo(option.Vacant);
             }
-            if (comparison < 0)
+            if (comparison < 0 || (comparison == 0 && option.TieOrder < best.TieOrder))
             {
-                count = 0;
-            }
-            if (comparison <= 0)
-            {
-                ties[count++] = index;
+                best = option;
             }
         }
-        return Draw(ties[..count], random);
+        return best;
     }
 
-    private static int CrowdDirection(IHexMap map, PenguinPosition current, IReadOnlySet<PenguinPosition> occupied,
-        int radius, Random random)
+    private readonly record struct DirectionComparer(int Heading) : IComparer<Option>
     {
-        if (radius == 0 || occupied.Count < 2)
+        public int Compare(Option left, Option right)
         {
-            return -1;
+            if (Heading >= 0)
+            {
+                var angle = AngularDistance(left.Direction, Heading).CompareTo(AngularDistance(right.Direction, Heading));
+                if (angle != 0)
+                {
+                    return angle;
+                }
+                var cost = left.Cost.CompareTo(right.Cost);
+                if (cost != 0)
+                {
+                    return cost;
+                }
+            }
+            return left.TieOrder.CompareTo(right.TieOrder);
         }
+    }
+
+    private static int AngularDistance(int direction, int heading)
+    {
+        var difference = Math.Abs(direction - heading);
+        return Math.Min(difference, 6 - difference);
+    }
+
+    private static int CrowdDirection(IHexMap map, PenguinPosition current,
+        IReadOnlySet<PenguinPosition> occupied, int[] directionOrder)
+    {
         Span<int> counts = stackalloc int[6];
         counts.Clear();
         foreach (var position in occupied)
         {
-            if (position != current && map.Distance(current, position) <= radius)
+            if (position != current && map.Distance(current, position) <= SearchRadius)
             {
                 counts[ThermalDirections.Toward(current, position)]++;
             }
         }
-        var most = 0;
-        var count = 0;
-        Span<int> directions = stackalloc int[6];
-        for (var direction = 0; direction < counts.Length; direction++)
+        var largest = 0;
+        var heading = -1;
+        foreach (var direction in directionOrder)
         {
-            if (counts[direction] == 0 || counts[direction] < most)
+            if (counts[direction] > largest)
             {
-                continue;
-            }
-            if (counts[direction] > most)
-            {
-                most = counts[direction];
-                count = 0;
-            }
-            directions[count++] = direction;
-        }
-        return count == 0 ? -1 : Draw(directions[..count], random);
-    }
-
-    private static int NearestFree(ReadOnlySpan<Option> options, ReadOnlySpan<int> free, int heading, Random random)
-    {
-        Span<int> ties = stackalloc int[6];
-        var count = 0;
-        var bestAngle = 7;
-        foreach (var index in free)
-        {
-            var difference = Math.Abs(options[index].Direction - heading);
-            var angle = Math.Min(difference, 6 - difference);
-            var comparison = angle.CompareTo(bestAngle);
-            if (comparison == 0)
-            {
-                comparison = options[index].CompareCost(options[ties[0]]);
-            }
-            if (comparison < 0)
-            {
-                bestAngle = angle;
-                count = 0;
-            }
-            if (comparison <= 0)
-            {
-                ties[count++] = index;
+                largest = counts[direction];
+                heading = direction;
             }
         }
-        return Draw(ties[..count], random);
+        return heading;
+    }
+}
+
+/// <summary>Six sectors starting at east and increasing counterclockwise in the map's axial coordinates.</summary>
+internal static class ThermalDirections
+{
+    internal static int Toward(PenguinPosition from, PenguinPosition to)
+    {
+        var dq = to.Q - from.Q;
+        var dr = to.R - from.R;
+        // Twice the physical dot product with each unit hex direction.
+        ReadOnlySpan<int> projections = [2 * dq - dr, dq + dr, 2 * dr - dq, dr - 2 * dq, -dq - dr, dq - 2 * dr];
+        var best = 0;
+        for (var index = 1; index < projections.Length; index++)
+        {
+            if (projections[index] > projections[best])
+            {
+                best = index;
+            }
+        }
+        // Sector boundaries belong to the clockwise sector, including the wrap from southeast to east.
+        return best == 0 && projections[0] == projections[5] ? 5 : best;
     }
 
-    private static int Draw(ReadOnlySpan<int> choices, Random random)
+    internal static int Upwind(double windDirectionDegrees)
     {
-        return choices.Length == 1 ? choices[0] : choices[random.Next(choices.Length)];
+        // Meteorological wind-from bearings of E, NE, NW, W, SW, SE are 90, 30, 330, 270, 210, 150 degrees.
+        return (7 - (int)Math.Floor(windDirectionDegrees / 60) % 6) % 6;
     }
 }

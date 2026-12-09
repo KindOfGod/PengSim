@@ -31,17 +31,11 @@ public interface ISimulationParameters
     /// <summary>Gets how penguins are spread across the map before the first iteration.</summary>
     PenguinDistribution PenguinDistribution { get; }
 
-    /// <summary>Gets the number of outer cell rings excluded from initial thermal placement. Zero uses the whole map.</summary>
-    ushort InitialMargin { get; }
-
     /// <summary>
     /// Gets the movement behavior and logged state of every penguin in the run.
     /// <see cref="Validate"/> rejects values that are not defined in <see cref="Model.Penguins.PenguinKind"/>.
     /// </summary>
     PenguinKind PenguinKind { get; }
-
-    /// <summary>Gets the local planning and search parameters of thermal penguins.</summary>
-    ThermalRuleSettings ThermalRules { get; }
 
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort Seed { get; }

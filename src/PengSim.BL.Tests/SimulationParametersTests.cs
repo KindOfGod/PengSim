@@ -35,11 +35,6 @@ public sealed class SimulationParametersTests
         ValidParameters with { PenguinPopulation = CellsOfHexWithSideThree + 1 },
         ValidParameters with { PenguinDistribution = (PenguinDistribution)255 },
         ValidParameters with { PenguinKind = (PenguinKind)255 },
-        ValidParameters with { InitialMargin = 1 },
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 1, SideA = 1 },
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 2, SideB = 2 },
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 3, SideC = 2 },
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 1, PenguinPopulation = 8 },
         ValidParameters with { SimulatedSteps = 0 },
         ValidParameters with { SimulatedSteps = ISimulationParameters.MaxSimulatedSteps + 1 },
         ValidParameters with { SimulatedSteps = int.MaxValue },
@@ -57,9 +52,6 @@ public sealed class SimulationParametersTests
 
     public static TheoryData<SimulationParameters> BoundaryParameters =>
     [
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 2, PenguinPopulation = 1 },
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 1, PenguinPopulation = 7 },
-        ValidParameters with { PenguinKind = PenguinKind.Thermal, InitialMargin = 0, PenguinPopulation = CellsOfHexWithSideThree },
         ValidParameters with { WindSpeed = new ConstantFunction(0) },
         ValidParameters with { WindSpeed = new ConstantFunction(12000) },
         ValidParameters with { Temperature = new ConstantFunction(-9000) },

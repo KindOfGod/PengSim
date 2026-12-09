@@ -59,8 +59,6 @@ public static class ThermalBalance
     private const double FullRingShadeFraction = 0.50;
     private static readonly double ReferenceArea = Area(ReferenceMassKg);
 
-    public static BodyState InitialBody { get; } = new(ReferenceMassKg, 36.4, 60_000_000);
-
     public static ThermalSite Site(Weather weather, int neighborCount, bool upwindOccupied,
         double solarWattsPerSquareMeter = 0)
     {
@@ -126,14 +124,6 @@ public static class ThermalBalance
         }
 
         return new ThermalForecast(updated, energy, first.WalkJoules, first, true, updated.ReserveJoules > 0);
-    }
-
-    /// <summary>Mean protection can be measured by comparing reference dry heat losses at equal mass and weather.</summary>
-    public static double ReferenceProtectionWatts(BodyState body, ThermalSite site, Weather weather)
-    {
-        var area = Area(body.MassKg);
-        var exposed = Site(weather, 0, false, site.SolarWattsPerSquareMeter);
-        return Math.Max(0, DryLoss(exposed, TargetCelsius, area)) - Math.Max(0, DryLoss(site, TargetCelsius, area));
     }
 
     private static double Area(double massKg)

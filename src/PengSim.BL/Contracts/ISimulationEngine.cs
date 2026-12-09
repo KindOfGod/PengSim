@@ -11,9 +11,6 @@ public interface ISimulationEngine
     /// <summary>Largest Q or R a map cell can have, so A + C - 2 and B + C - 2 must not exceed it.</summary>
     const ushort MaxCoordinate = ushort.MaxValue;
 
-    /// <summary>True when a thermal run stopped because a penguin exhausted its reserve.</summary>
-    bool IsExhausted { get; }
-
     /// <summary>
     /// Gets the active run's read-only position snapshots by iteration number. Index zero holds the
     /// initial placement. Empty before a simulation is created.

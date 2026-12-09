@@ -38,12 +38,6 @@ public interface IHexMap
     /// </summary>
     PenguinPosition Center { get; }
 
-    /// <summary>
-    /// Returns the map remaining after removing <paramref name="rings"/> outer rings of cells.
-    /// Its local origin has coordinates (rings, rings) on this map. Each side must exceed the ring count.
-    /// </summary>
-    IHexMap Inset(ushort rings);
-
     /// <summary>Checks whether a coordinate pair, which may be negative or too large, lies on the map.</summary>
     bool Contains(int q, int r);
 

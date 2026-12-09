@@ -433,20 +433,8 @@ The recording phase passes the resolved position snapshot and the frozen weather
 
 Each selected frame supplies the first ID-ordered position to both map panels. At each panel's zoom level the renderer projects it into the same bucket as the population count and draws a light-green 1 above the density and camera overlays. The digit also identifies the penguin in plain terminal output.
 
-## Thermal penguin movement and replay
+## 2026-12-09 — Thermal penguins in the standard simulation
 
-The optional thermal kind uses the linear/direct microclimate and body forecast in the team's worked calculation. A shuffled thermal turn reads live occupancy, tests a blocked ideal for directional detours and commits at most one neighboring move. Thermal ties, density ties and exploration use the run's existing random source in serial order. After movement, each bird pays the actual minute once at the final occupancy. The last minute is logged if any reserve reaches zero. The reference regression checks the 25 kg worked example; colony runs initialize 30 kg birds.
+The Thermal kind compares five one-minute heat and energy balances for staying or taking one hex step. A blocked preferred step gives priority to the closest available heading. In sparse or locally uniform surroundings, a bird seeks the most populated sector within 30 hexes if the forecast for walking into full shelter beats staying. Five unchanged, unfavorable minutes trigger an exploratory step. These thresholds are model assumptions.
 
-Thermal codes append horizon, social search radius, poor stationary ticks before exploration and exploration burst length. Only the new kind consumes behavioral random draws. Existing center-demo codes retain their original format and random sequence. The optional CLI uses the existing viewer and state logger so the green penguin 1 and its CSV rows refer to the same ID and frame. The test suite checks the worked balance, angular detours, social search, stagnation, one-time walking costs, replay and exhaustion.
-
-## 2026-12-07 — Thermal incubation case and boundary control
-
-`--thermal --ancel-2008` sets population and weather from the 2008 incubation observations. A 121-ring buffer around the side-90 starting region lets the same 3,160 birds move freely for the 120-minute experiment. The optional `--margin` affects placement only. The distribution samples its inner hexagon from the original random stream, then translates accepted coordinates. Birds move on the full map from minute one. The codec appends the nonzero margin to enable exact replay. A zero margin retains the previous code and random sequence. CLI options override the preset in either argument order.
-
-The preset uses the same four thermal movement rules as the small-colony case. The reference field study is [Ancel et al. (2015)](https://doi.org/10.1016/j.anbehav.2015.09.019).
-
-### Experimental shelter search and live playback
-
-The [preview builder](v1-diagnosis/sensitivity/build_preview.py) builds the experimental agent in a separate directory. It lets sparsely surrounded birds use the social search and gates that search on the ranked benefit of shelter. This decision changes the sequence of moves and random draws relative to the ordinary thermal simulation. Reproducing a run requires both its initial-condition code and the selected rule variant.
-
-With the live build, the terminal requests one simulation step at a time, retains the frames of the current run for playback and starts over with the same seed on reserve exhaustion.
+All birds plan from the shared starting positions. After collision resolution, thermal birds update their bodies once using the executed move, final neighbors and weather for that step. They shuffle six headings from the run's seeded generator in ID order after placement and each settlement, for use in the next parallel planning phase. The demo retains its original random draw sequence. Historical thermal preview runs used sequential decisions and extended parameter codes. To reproduce them, use the corresponding preview version.

@@ -37,6 +37,9 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
     /// <summary>How many steps can wait for the writer before <see cref="Log"/> blocks the simulation.</summary>
     private const int ChannelCapacity = 64;
 
+    /// <summary>The decimal places every logged weather and state value is rounded to, in both file formats.</summary>
+    private const int LoggedDecimalPlaces = 4;
+
     /// <summary>The columns every log row starts with, in this order, before the penguins' state columns.</summary>
     protected static readonly IReadOnlyList<string> BaseColumns =
         [StepColumn, WindSpeedColumn, WindDirectionColumn, TemperatureColumn, IdColumn, RowColumn, DiagonalColumn];
@@ -75,7 +78,7 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureWriterStarted();
 
-        var entry = new LogEntry(step, weather, positions, CopyStates(penguins));
+        var entry = new LogEntry(step, RoundWeather(weather), positions, CopyStates(penguins));
         if (!_channel.Writer.TryWrite(entry))
         {
             _channel.Writer.WriteAsync(entry).AsTask().GetAwaiter().GetResult();
@@ -123,7 +126,8 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
     }
 
     /// <summary>
-    /// Copies the state of all <paramref name="penguins"/> into a pooled array, one row per penguin in ID order.
+    /// Copies the state of all <paramref name="penguins"/> into a pooled array, one row per penguin in ID order,
+    /// rounded to <see cref="LoggedDecimalPlaces"/>.
     /// </summary>
     private double[] CopyStates(IReadOnlyDictionary<ushort, IPenguin> penguins)
     {
@@ -131,10 +135,33 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
         var states = ArrayPool<double>.Shared.Rent(penguins.Count * columnCount);
         foreach (var (id, penguin) in penguins)
         {
-            penguin.WriteState(states.AsSpan((id - 1) * columnCount, columnCount));
+            var row = states.AsSpan((id - 1) * columnCount, columnCount);
+            penguin.WriteState(row);
+            RoundInPlace(row);
         }
 
         return states;
+    }
+
+    private static Weather RoundWeather(Weather weather)
+    {
+        return new Weather(
+            RoundForLog(weather.WindDirectionDegrees),
+            RoundForLog(weather.WindSpeedMetersPerSecond),
+            RoundForLog(weather.TemperatureCelsius));
+    }
+
+    private static void RoundInPlace(Span<double> values)
+    {
+        foreach (ref var value in values)
+        {
+            value = RoundForLog(value);
+        }
+    }
+
+    private static double RoundForLog(double value)
+    {
+        return Math.Round(value, LoggedDecimalPlaces);
     }
 
     /// <summary>

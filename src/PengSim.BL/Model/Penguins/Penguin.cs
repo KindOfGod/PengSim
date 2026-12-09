@@ -16,10 +16,11 @@ public abstract class Penguin(ushort id) : IPenguin
     public abstract void WriteState(Span<double> values);
 
     /// <inheritdoc />
-    DesiredMoves IPenguin.GetDesiredMoves(ISimulationStep start, Weather weather)
+    DesiredMoves IPenguin.GetDesiredMoves(ISimulationStep start, IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
-        return RankMoves(start, weather);
+        return RankMoves(start, occupied, weather);
     }
 
-    private protected abstract DesiredMoves RankMoves(ISimulationStep start, Weather weather);
+    private protected abstract DesiredMoves RankMoves(
+        ISimulationStep start, IReadOnlySet<PenguinPosition> occupied, Weather weather);
 }

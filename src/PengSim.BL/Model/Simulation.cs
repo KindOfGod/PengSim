@@ -41,7 +41,10 @@ internal sealed class Simulation : ISimulation
     /// <summary>The penguins by ID, starting at 1.</summary>
     private readonly Dictionary<ushort, IPenguin> _penguins = [];
 
-    /// <summary>The cells occupied in the latest frame, updated while a step runs.</summary>
+    /// <summary>
+    /// The cells occupied in the latest frame, updated while a step resolves its moves. During planning it holds
+    /// exactly the start-of-step cells, so penguins read it as their constant-time occupancy lookup.
+    /// </summary>
     private readonly HashSet<PenguinPosition> _occupiedCells = [];
 
     /// <summary>The placement positions, which frame zero shows.</summary>
@@ -136,7 +139,7 @@ internal sealed class Simulation : ISimulation
         Parallel.For(0, ranked.Length, PlanningOptions, index =>
         {
             var id = (ushort)(index + 1);
-            ranked[index] = _penguins[id].GetDesiredMoves(start, weather);
+            ranked[index] = _penguins[id].GetDesiredMoves(start, _occupiedCells, weather);
         });
 
         var preferences = new Dictionary<ushort, DesiredMoves>(ranked.Length);

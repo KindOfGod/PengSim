@@ -90,10 +90,104 @@ public sealed class HexMapTests
     }
 
     [Fact]
+    public void Neighbors_keep_the_fixed_counterclockwise_order_from_the_east()
+    {
+        IHexMap map = new HexMap(5, 5, 5);
+        var center = map.Center;
+        Span<PenguinPosition> buffer = stackalloc PenguinPosition[6];
+        var neighbors = buffer[..map.GetNeighbors(center, buffer)].ToArray();
+        (int Q, int R)[] offsets = [(1, 0), (1, 1), (0, 1), (-1, 0), (-1, -1), (0, -1)];
+        var expected = offsets.Select(offset => new PenguinPosition((ushort)(center.Q + offset.Q), (ushort)(center.R + offset.R)));
+
+        Assert.Equal(expected, neighbors);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 3)]
+    [InlineData(4, 4, 2)]
+    [InlineData(4, 4, 10)]
+    [InlineData(8, 2, 4)]
+    public void Cells_in_radius_are_every_other_on_map_cell_within_the_radius_nearest_first(int q, int r, int radius)
+    {
+        IHexMap map = new HexMap(5, 5, 5);
+        var position = new PenguinPosition((ushort)q, (ushort)r);
+        var buffer = new PenguinPosition[map.CountCellsInRadius(radius)];
+        var cells = buffer[..map.GetCellsInRadius(position, radius, buffer)];
+        var expected = AllCells(map).Where(cell => cell != position && map.Distance(position, cell) <= radius);
+
+        Assert.Equal(expected.ToHashSet(), cells.ToHashSet());
+        Assert.Equal(cells.Length, cells.Distinct().Count());
+        Assert.Equal(cells.OrderBy(cell => map.Distance(position, cell)), cells);
+    }
+
+    [Fact]
+    public void Cells_in_radius_one_match_the_neighbors()
+    {
+        IHexMap map = new HexMap(4, 6, 3);
+        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
+        Span<PenguinPosition> ring = stackalloc PenguinPosition[6];
+        foreach (var cell in AllCells(map))
+        {
+            var neighborCount = map.GetNeighbors(cell, neighbors);
+            var ringCount = map.GetCellsInRadius(cell, 1, ring);
+
+            Assert.Equal(neighbors[..neighborCount].ToArray(), ring[..ringCount].ToArray());
+        }
+    }
+
+    [Fact]
+    public void Round_to_cell_returns_the_cell_with_the_nearest_center()
+    {
+        IHexMap map = new HexMap(6, 6, 6);
+        var cells = AllCells(map);
+        var random = new Random(7);
+        for (var sample = 0; sample < 500; sample++)
+        {
+            var q = 3 + random.NextDouble() * (map.MaxQ - 6);
+            var r = q + (random.NextDouble() - 0.5) * 4;
+            var nearest = cells.MinBy(cell => SquaredDistanceToPoint(cell, q, r));
+
+            Assert.Equal(nearest, map.RoundToCell(q, r));
+        }
+    }
+
+    [Fact]
+    public void Centroid_of_a_ring_is_its_center_cell()
+    {
+        IHexMap map = new HexMap(7, 7, 7);
+        var buffer = new PenguinPosition[map.CountCellsInRadius(2)];
+        var ring = buffer[..map.GetCellsInRadius(map.Center, 2, buffer)];
+
+        Assert.Equal(map.Center, map.GetCentroid(ring));
+        Assert.Throws<ArgumentException>(() => map.GetCentroid([]));
+    }
+
+    [Fact]
+    public void Neighbor_directions_point_east_then_counterclockwise_with_unit_length()
+    {
+        IHexMap map = new HexMap(5, 5, 5);
+        Span<PenguinPosition> buffer = stackalloc PenguinPosition[6];
+        var neighbors = buffer[..map.GetNeighbors(map.Center, buffer)].ToArray();
+        var offsets = neighbors.Select(neighbor => map.GetCartesianOffset(map.Center, neighbor)).ToArray();
+        var angles = offsets.Select(offset => Math.Atan2(offset.North, offset.East) * 180 / Math.PI).ToArray();
+
+        Assert.Equal(map.NeighborDirections, offsets);
+        Assert.All(offsets, offset => Assert.Equal(1, offset.East * offset.East + offset.North * offset.North, 1e-12));
+        Assert.Equal([0, 60, 120, 180, -120, -60], angles.Select(angle => Math.Round(angle, 9)));
+    }
+
+    [Fact]
     public void Too_large_coordinates_are_rejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new HexMap(ushort.MaxValue, 1, 3));
         Assert.Throws<ArgumentOutOfRangeException>(() => new HexMap(1, 1, 0));
+    }
+
+    private static double SquaredDistanceToPoint(PenguinPosition cell, double q, double r)
+    {
+        var east = cell.Q - cell.R / 2.0 - (q - r / 2);
+        var north = (cell.R - r) * Math.Sqrt(3) / 2;
+        return east * east + north * north;
     }
 
     private static List<PenguinPosition> AllCells(IHexMap map)

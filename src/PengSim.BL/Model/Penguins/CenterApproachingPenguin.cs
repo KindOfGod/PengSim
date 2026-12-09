@@ -18,7 +18,8 @@ public sealed class CenterApproachingPenguin : Penguin
     {
     }
 
-    private protected override DesiredMoves RankMoves(ISimulationStep start, Weather weather)
+    private protected override DesiredMoves RankMoves(
+        ISimulationStep start, IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
         return RankMovesTowardCenterForDemo(start.Positions[Id - 1], start.Map);
     }

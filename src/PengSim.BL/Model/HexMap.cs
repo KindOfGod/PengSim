@@ -9,6 +9,19 @@ public sealed class HexMap : IHexMap
     private static readonly (int Q, int R)[] NeighborOffsets =
         [(1, 0), (1, 1), (0, 1), (-1, 0), (-1, -1), (0, -1)];
 
+    /// <summary>
+    /// How many places further in <see cref="NeighborOffsets"/> the direction lies that walks along a ring's side.
+    /// A ring starts at its east corner and walks north-west first, so radius 1 keeps the neighbor order.
+    /// </summary>
+    private const int RingSideDirectionShift = 2;
+
+    /// <summary>The vertical distance between two rows of cell centers, in neighbor spacings: sqrt(3) / 2.</summary>
+    private const double RowSpacing = 0.86602540378443864676;
+
+    /// <summary>The unit vectors of <see cref="NeighborOffsets"/>, east first and north second.</summary>
+    private static readonly IReadOnlyList<(double East, double North)> NeighborUnitVectors =
+        Array.AsReadOnly(NeighborOffsets.Select(offset => ToCartesian(offset.Q, offset.R)).ToArray());
+
     /// <inheritdoc />
     public ushort SideA { get; }
 
@@ -30,6 +43,9 @@ public sealed class HexMap : IHexMap
     /// <inheritdoc />
     /// <remarks>The hexagon is point-symmetric, so its center is the midpoint of the Q and R ranges.</remarks>
     public PenguinPosition Center { get; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<(double East, double North)> NeighborDirections => NeighborUnitVectors;
 
     /// <summary>
     /// Creates the map for the given side lengths. Throws an <see cref="ArgumentOutOfRangeException"/>
@@ -85,21 +101,81 @@ public sealed class HexMap : IHexMap
     /// <inheritdoc />
     public int GetNeighbors(PenguinPosition position, Span<PenguinPosition> neighbors)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(neighbors.Length, 6, nameof(neighbors));
+        return GetCellsInRadius(position, 1, neighbors);
+    }
+
+    /// <inheritdoc />
+    public int GetCellsInRadius(PenguinPosition position, int radius, Span<PenguinPosition> cells)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(cells.Length, CountCellsInRadius(radius), nameof(cells));
 
         var count = 0;
-        foreach (var (offsetQ, offsetR) in NeighborOffsets)
+        for (var ring = 1; ring <= radius; ring++)
         {
-            var q = position.Q + offsetQ;
-            var r = position.R + offsetR;
-            if (Contains(q, r))
-            {
-                neighbors[count] = new PenguinPosition((ushort)q, (ushort)r);
-                count++;
-            }
+            count = AddRing(position, ring, cells, count);
         }
 
         return count;
+    }
+
+    /// <inheritdoc />
+    public int CountCellsInRadius(int radius)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(radius);
+        return 3 * radius * (radius + 1);
+    }
+
+    /// <inheritdoc />
+    public PenguinPosition GetCentroid(ReadOnlySpan<PenguinPosition> positions)
+    {
+        if (positions.IsEmpty)
+        {
+            throw new ArgumentException("The centroid needs at least one position.", nameof(positions));
+        }
+
+        long sumQ = 0;
+        long sumR = 0;
+        foreach (var position in positions)
+        {
+            sumQ += position.Q;
+            sumR += position.R;
+        }
+
+        return RoundToCell((double)sumQ / positions.Length, (double)sumR / positions.Length);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Rounds Q, R and R - Q separately, then recomputes the one that moved furthest from the others,
+    /// so the result is a valid cell (standard cube rounding).
+    /// </remarks>
+    public PenguinPosition RoundToCell(double q, double r)
+    {
+        var difference = r - q;
+        var roundedQ = Math.Round(q);
+        var roundedR = Math.Round(r);
+        var roundedDifference = Math.Round(difference);
+        var qError = Math.Abs(roundedQ - q);
+        var rError = Math.Abs(roundedR - r);
+        var differenceError = Math.Abs(roundedDifference - difference);
+
+        if (qError > rError && qError > differenceError)
+        {
+            return ToOnMapCell(roundedR - roundedDifference, roundedR);
+        }
+
+        if (rError > differenceError)
+        {
+            return ToOnMapCell(roundedQ, roundedQ + roundedDifference);
+        }
+
+        return ToOnMapCell(roundedQ, roundedR);
+    }
+
+    /// <inheritdoc />
+    public (double East, double North) GetCartesianOffset(PenguinPosition from, PenguinPosition to)
+    {
+        return ToCartesian(to.Q - from.Q, to.R - from.R);
     }
 
     /// <inheritdoc />
@@ -139,6 +215,59 @@ public sealed class HexMap : IHexMap
                 return new PenguinPosition((ushort)q, (ushort)r);
             }
         }
+    }
+
+    /// <summary>
+    /// Adds the on-map cells of the ring at distance <paramref name="ring"/> around <paramref name="center"/> to
+    /// <paramref name="cells"/> from index <paramref name="count"/>, and returns the new count.
+    /// </summary>
+    private int AddRing(PenguinPosition center, int ring, Span<PenguinPosition> cells, int count)
+    {
+        var q = center.Q + ring * NeighborOffsets[0].Q;
+        var r = center.R + ring * NeighborOffsets[0].R;
+        for (var side = 0; side < NeighborOffsets.Length; side++)
+        {
+            var (stepQ, stepR) = NeighborOffsets[(side + RingSideDirectionShift) % NeighborOffsets.Length];
+            for (var step = 0; step < ring; step++)
+            {
+                count = AddIfOnMap(q, r, cells, count);
+                q += stepQ;
+                r += stepR;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Adds the cell (q, r) to <paramref name="cells"/> at index <paramref name="count"/> when it lies on the map.</summary>
+    private int AddIfOnMap(int q, int r, Span<PenguinPosition> cells, int count)
+    {
+        if (!Contains(q, r))
+        {
+            return count;
+        }
+
+        cells[count] = new PenguinPosition((ushort)q, (ushort)r);
+        return count + 1;
+    }
+
+    /// <summary>Converts whole axial coordinates to a cell, or throws when they lie outside the map.</summary>
+    private PenguinPosition ToOnMapCell(double q, double r)
+    {
+        var wholeQ = (int)q;
+        var wholeR = (int)r;
+        if (!Contains(wholeQ, wholeR))
+        {
+            throw new ArgumentOutOfRangeException(nameof(q), (wholeQ, wholeR), "The nearest cell lies outside the map.");
+        }
+
+        return new PenguinPosition((ushort)wholeQ, (ushort)wholeR);
+    }
+
+    /// <summary>Converts an axial offset to a vector in neighbor spacings, east first and north second.</summary>
+    private static (double East, double North) ToCartesian(int deltaQ, int deltaR)
+    {
+        return (deltaQ - deltaR / 2.0, deltaR * RowSpacing);
     }
 
     /// <summary>Returns the number of cells in a hexagon with the given side lengths.</summary>

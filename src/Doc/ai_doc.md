@@ -432,3 +432,25 @@ The recording phase passes the resolved position snapshot and the frozen weather
 ## Tracking penguin 1 in playback
 
 Each selected frame supplies the first ID-ordered position to both map panels. At each panel's zoom level the renderer projects it into the same bucket as the population count and draws a light-green 1 above the density and camera overlays. The digit also identifies the penguin in plain terminal output.
+
+## 2026-12-09 — Huddling penguin (temperature-driven rules)
+
+The first real penguin kind, `PenguinKind.Huddling` (value 1), in `Model/Penguins/HuddlingPenguin.cs`. The rules and their reasons are in `src/Doc/penguin_behavior.md`; this entry records the code changes.
+
+- **Heat balance:** each penguin keeps its body temperature T, starting at 36.9 °C. Every step it gains 0.006 K per occupied neighbor cell and loses heat on every free side, including sides at the map edge. A side's loss grows with the gap to the air (at least 1 K) and with the wind on sides that face it. T is clipped to [35, 39] °C. All values are hardcoded constants for this first approach. T and its change are logged as `peng_body_temp` and `peng_body_temp_change`.
+- **Rules**, checked in order, each `if` returning:
+  1. Comfortable (36.5–37.5 °C) or already moving back toward that range: stay.
+  2. Too warm: move to neighbor cells with fewer other penguins around.
+  3. Too cold and alone: rank all neighbor cells by distance to the centroid of the other penguins within 10 steps, or to the map center when none are in sight.
+  4. Too cold with neighbors: only downwind cells next to other penguins, most neighbors first. Without wind, only the neighbor count decides.
+- **Occupied cells are ranked too.** Moves are applied one at a time in random order, so a cell that is occupied at the start of a step can be free when the penguin's turn comes. Neighbor counts are based on the start of the step and never count the penguin itself.
+- **Occupancy lookup:** `IPenguin.GetDesiredMoves` gained an `IReadOnlySet<PenguinPosition> occupied` parameter. `Simulation` passes `_occupiedCells`, which holds exactly the start-of-step cells while planning runs and is not written during `Parallel.For`. `ISimulationStep`'s indexer searches every position and would be far too slow. A dense occupancy grid was rejected because its size grows with the map (up to about 4 GB). `CenterApproachingPenguin` ignores the new parameter.
+- **T is updated inside `GetDesiredMoves`.** This is a side effect of planning, but it is safe because every penguin is planned exactly once per step and writes only its own state. It saves a second pass over the neighborhood.
+- **New map geometry in `IHexMap`:**
+  - `GetCellsInRadius`: rings nearest first, each counterclockwise from the east, without the cell itself. `GetNeighbors` now delegates to it with radius 1 and keeps its old order, so `CenterApproaching` runs replay unchanged (covered by a test).
+  - `CountCellsInRadius`, `GetCentroid`, `RoundToCell` (cube rounding), `GetCartesianOffset` and `NeighborDirections`.
+- **Exception to the axial-only rule in AGENTS.md:** the penguin's wind calculations use Cartesian vectors (east, north). `HexMap` converts axial offsets to these vectors, and stored coordinates stay axial. The user agreed to this exception for now, without changing AGENTS.md yet.
+- **Wind convention:** `Weather.WindDirectionDegrees` is the compass direction the wind comes from, clockwise from north, with north up on the map.
+- **Reproducibility:** the new penguin draws no random numbers. A lone penguin that sees nobody nearby walks deterministically toward the map center instead of exploring at random. The draw sequence is unchanged, and existing codes replay identically. Codes with penguin kind 1, which were rejected since `DumbThermo` was removed, now select `Huddling`.
+- `InternalsVisibleTo` for `PengSim.BL.Tests` is back, so `HuddlingPenguinTests` can plan a single penguin directly.
+- **Performance:** a Release benchmark with 3000 penguins on a 60/60/60 map, at −20 °C and 8 m/s wind, measured about 0.7 ms per step, against 0.5 ms for `CenterApproaching`.

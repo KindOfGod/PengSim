@@ -10,4 +10,9 @@ namespace PengSim.BL.Model.Environment;
 public readonly record struct Weather(
     double WindDirectionDegrees,
     double WindSpeedMetersPerSecond,
-    double TemperatureCelsius);
+    double TemperatureCelsius)
+{
+    /// <summary>Gets the upwind hex direction, numbered counterclockwise from east.
+    /// The wind-from bearings of E, NE, NW, W, SW and SE are 90, 30, 330, 270, 210 and 150 degrees.</summary>
+    public int UpwindDirection => (7 - (int)Math.Floor(WindDirectionDegrees / 60) % 6) % 6;
+}

@@ -38,6 +38,9 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinKind PenguinKind { get; init; }
 
     /// <inheritdoc />
+    public HuddleSettings Huddle { get; init; } = HuddleSettings.Default;
+
+    /// <inheritdoc />
     public ushort Seed { get; init; }
 
     /// <inheritdoc />
@@ -73,6 +76,12 @@ public sealed record SimulationParameters : ISimulationParameters
         if (!Enum.IsDefined(PenguinKind))
         {
             throw new ArgumentOutOfRangeException(nameof(PenguinKind), PenguinKind, "Unknown penguin kind.");
+        }
+
+        ArgumentOutOfRangeException.ThrowIfZero(Huddle.SightRange);
+        if (PenguinKind != PenguinKind.MinimalHuddle && Huddle != HuddleSettings.Default)
+        {
+            throw new ArgumentException("Custom huddle settings require the MinimalHuddle kind.", nameof(Huddle));
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);

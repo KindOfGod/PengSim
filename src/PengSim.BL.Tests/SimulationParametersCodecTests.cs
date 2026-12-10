@@ -34,6 +34,7 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<SimulationParameters> Parameters =>
     [
         ValidParameters,
+        ValidParameters with { PenguinKind = PenguinKind.MinimalHuddle, Huddle = new HuddleSettings(0, 17, 8) },
         new SimulationParameters
         {
             SideA = 125,

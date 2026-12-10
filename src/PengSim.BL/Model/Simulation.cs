@@ -50,6 +50,8 @@ internal sealed class Simulation : ISimulation
     /// <summary>The recorded frames, starting with the initial placement.</summary>
     private readonly List<ISimulationStep> _frames = [];
 
+    private readonly IPreparedPenguin[] _preparedPenguins;
+
     /// <inheritdoc />
     public IReadOnlyList<ISimulationStep> Frames { get; }
 
@@ -93,6 +95,7 @@ internal sealed class Simulation : ISimulation
         Frames = _frames.AsReadOnly();
         Penguins = new ReadOnlyDictionary<ushort, IPenguin>(_penguins);
         PlacePenguins();
+        _preparedPenguins = _penguins.Values.OfType<IPreparedPenguin>().OrderBy(penguin => penguin.Id).ToArray();
 
         _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
         LogIfDue(0, Weather.GetWeather(0), _frames[0].Positions);
@@ -132,6 +135,11 @@ internal sealed class Simulation : ISimulation
 
     private IReadOnlyDictionary<ushort, DesiredMoves> PlanDesiredMoves(ISimulationStep start, Weather weather)
     {
+        foreach (var penguin in _preparedPenguins)
+        {
+            penguin.PrepareMoves(_occupiedCells, _random);
+        }
+
         var ranked = new DesiredMoves[start.Positions.Count];
         Parallel.For(0, ranked.Length, PlanningOptions, index =>
         {
@@ -220,7 +228,7 @@ internal sealed class Simulation : ISimulation
             }
 
             var id = (ushort)(_penguins.Count + 1);
-            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id);
+            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id, Parameters.Huddle);
             _penguins.Add(id, penguin);
             _initialPositions.Add(position);
             _moveOrder[id - 1] = id;

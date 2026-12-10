@@ -432,3 +432,11 @@ The recording phase passes the resolved position snapshot and the frozen weather
 ## Tracking penguin 1 in playback
 
 Each selected frame supplies the first ID-ordered position to both map panels. At each panel's zoom level the renderer projects it into the same bucket as the population count and draws a light-green 1 above the density and camera overlays. The digit also identifies the penguin in plain terminal output.
+
+## Minimal huddle experiment
+
+Kind 2 uses an abstract score to study group formation. Each visible bird contributes X/d at hex distance d from a candidate cell, plus Y/d on the exact upwind ray when wind is present. Both contributions stop after ring five. Visibility is measured from the deciding bird's starting cell and excludes itself. Integer comparisons use a common denominator of 60. Defaults are X=2, Y=1 and Z=10 hex steps. Temperature has no role in this rule.
+
+Each bird ranks staying and the initially vacant neighboring cells. It stays on a tied local maximum. When every score is zero it approaches the nearest visible bird (lowest ID breaks ties), or explores a random direction if alone. Before each parallel planning phase, kind 2 shuffles six headings per bird in ascending ID order using the simulation RNG. The shuffled headings resolve equal movement choices. The serial move-order shuffle and collision resolution follow planning. Existing center-demo codes retain their original draw sequence.
+
+MinimalHuddle codes append three required hex segments X, Y and Z. The built-in demo now runs this rule with wind at 5 m/s.

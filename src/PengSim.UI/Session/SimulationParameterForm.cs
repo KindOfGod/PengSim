@@ -51,8 +51,22 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
 
         if (AskCount(screen, entered, 4, "Number of penguins", maxPopulation) is not { } population
             || AskChoice<PenguinDistribution>(screen, entered, 5, "Start distribution") is not { } distribution
-            || AskChoice<PenguinKind>(screen, entered, 6, "Penguin kind") is not { } penguinKind
-            || AskCount(screen, entered, 7, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
+            || AskChoice<PenguinKind>(screen, entered, 6, "Penguin kind") is not { } penguinKind)
+        {
+            return null;
+        }
+
+        var huddle = HuddleSettings.Default;
+        if (penguinKind == PenguinKind.MinimalHuddle)
+        {
+            if (ReadHuddleSettings(screen, entered) is not { } settings)
+            {
+                return null;
+            }
+            huddle = settings;
+        }
+
+        if (AskCount(screen, entered, 7, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
             || ReadEnvironment(screen, entered, 8, WindDirection, steps) is not { } windDirection
             || ReadEnvironment(screen, entered, 9, WindSpeed, steps) is not { } windSpeed
             || ReadEnvironment(screen, entered, 10, Temperature, steps) is not { } temperature
@@ -69,6 +83,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
             PenguinPopulation = population,
             PenguinDistribution = distribution,
             PenguinKind = penguinKind,
+            Huddle = huddle,
             Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = steps,
             WindDirection = windDirection,
@@ -76,6 +91,35 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
             Temperature = temperature,
         };
         return (parameters, loggingKind, logInterval);
+    }
+
+    private static HuddleSettings? ReadHuddleSettings(ISessionScreen screen, List<string> entered)
+    {
+        var defaults = HuddleSettings.Default;
+        var label = $"X neighbor weight, Y upwind bonus, Z sight (hexes) [Enter: {defaults.NeighborWeight} {defaults.WindWeight} {defaults.SightRange}]";
+        var settings = FormPrompt.AskParsed<HuddleSettings>(screen, FieldTitle(6), entered, label, ParseHuddleSettings,
+            "Enter three whole numbers. X and Y range from 0 to 65535, Z from 1 to 65535.");
+        if (settings is { } value)
+        {
+            entered.Add($"Huddle weights X={value.NeighborWeight}, Y={value.WindWeight}, sight Z={value.SightRange}");
+        }
+        return settings;
+    }
+
+    private static HuddleSettings? ParseHuddleSettings(string input)
+    {
+        if (input.Length == 0)
+        {
+            return HuddleSettings.Default;
+        }
+
+        var fields = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (fields.Length == 3 && ushort.TryParse(fields[0], out var x) &&
+            ushort.TryParse(fields[1], out var y) && ushort.TryParse(fields[2], out var z) && z > 0)
+        {
+            return new HuddleSettings(x, y, z);
+        }
+        return null;
     }
 
     /// <summary>Returns the largest side C that keeps both coordinate limits for the given A and B.</summary>

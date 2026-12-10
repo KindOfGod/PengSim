@@ -37,6 +37,9 @@ public interface ISimulationParameters
     /// </summary>
     PenguinKind PenguinKind { get; }
 
+    /// <summary>Gets the X and Y weights and sight range Z for the minimal huddle rule.</summary>
+    HuddleSettings Huddle { get; }
+
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort Seed { get; }
 

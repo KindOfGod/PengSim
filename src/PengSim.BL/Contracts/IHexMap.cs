@@ -53,6 +53,14 @@ public interface IHexMap
     /// <summary>Returns the up to six neighbors of a cell that lie on the map.</summary>
     int GetNeighbors(PenguinPosition position, Span<PenguinPosition> neighbors);
 
+    /// <summary>Returns the cell the given number of steps along a ray, or null beyond the boundary.
+    /// Direction 0 points east and directions 1 through 5 follow counterclockwise.</summary>
+    PenguinPosition? GetCellInDirection(PenguinPosition origin, int direction, ushort steps);
+
+    /// <summary>Writes the on-map cells exactly radius steps from the origin. Radius must be positive
+    /// and the buffer must have room for six times the radius. Returns the number of cells written.</summary>
+    int GetRing(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells);
+
     /// <summary>Returns a uniformly random cell on the map, drawn from <paramref name="random"/>.</summary>
     PenguinPosition GetRandomPosition(Random random);
 }

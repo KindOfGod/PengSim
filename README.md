@@ -12,6 +12,12 @@ Press **Enter** to calculate all steps at once, or **P** to calculate them one a
 
 Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement. Wind and temperature are part of the code but do not affect movement yet.
 
+### Try the minimal huddle rule
+
+Choose **[3] Demo simulation** for the starting weights, or select **2 MinimalHuddle** under **[1] Simulation from parameters**. Enter X, Y and Z separated by spaces, or press Enter for **2 1 10**. A visible bird at distance d contributes X/d to a candidate field, with another Y/d for a bird directly upwind when wind is present. Distances 1 through 5 count. Z limits visibility in hex steps. Both weights accept whole numbers from 0 to 65535, and Z ranges from 1 to 65535.
+
+Paste `19y19y19y50y0y2y2Ay64y0z2328y0z1F4y0zn7D0y2y1yA` into **[2] Simulation from code** for 80 birds, seed 42 and 100 steps. The last three hex segments store X, Y and Z.
+
 ## Simulation flow
 
 ![Simulation flow showing parallel planning and sequential movement between freezing the state and logging the iteration.](src/Doc/simulation-flow.svg)

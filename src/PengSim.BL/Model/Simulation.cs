@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Logger;
+using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Model;
 
@@ -50,6 +51,8 @@ internal sealed class Simulation : ISimulation
     /// <summary>The recorded frames, starting with the initial placement.</summary>
     private readonly List<ISimulationStep> _frames = [];
 
+    private readonly ISettledPenguin[] _settledPenguins;
+
     /// <inheritdoc />
     public IReadOnlyList<ISimulationStep> Frames { get; }
 
@@ -93,9 +96,11 @@ internal sealed class Simulation : ISimulation
         Frames = _frames.AsReadOnly();
         Penguins = new ReadOnlyDictionary<ushort, IPenguin>(_penguins);
         PlacePenguins();
-
+        _settledPenguins = _penguins.Values.OfType<ISettledPenguin>().OrderBy(penguin => penguin.Id).ToArray();
         _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
-        LogIfDue(0, Weather.GetWeather(0), _frames[0].Positions);
+        var initialWeather = Weather.GetWeather(0);
+        ObservePositions(null, _initialPositions, initialWeather);
+        LogIfDue(0, initialWeather, _frames[0].Positions);
     }
 
     /// <inheritdoc />
@@ -104,6 +109,7 @@ internal sealed class Simulation : ISimulation
         var state = FreezeStepState();
         var preferences = PlanDesiredMoves(state.Frame, state.Weather);
         var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
+        ObservePositions(state.Frame.Positions, positions, state.Weather);
         RecordStep(positions, state.Weather);
     }
 
@@ -183,6 +189,16 @@ internal sealed class Simulation : ISimulation
         throw new InvalidOperationException("The preferences must include the penguin's current cell.");
     }
 
+    private void ObservePositions(IReadOnlyList<PenguinPosition>? previous, IReadOnlyList<PenguinPosition> current,
+        Weather weather)
+    {
+        foreach (var penguin in _settledPenguins)
+        {
+            var index = penguin.Id - 1;
+            penguin.ObservePosition(_map, previous?[index], current[index], _occupiedCells, weather, _random);
+        }
+    }
+
     private void RecordStep(PenguinPosition[] positions, Weather weather)
     {
         var recordedPositions = Array.AsReadOnly(positions);
@@ -220,7 +236,9 @@ internal sealed class Simulation : ISimulation
             }
 
             var id = (ushort)(_penguins.Count + 1);
-            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id);
+            var penguin = Parameters.PenguinKind == PenguinKind.Thermal
+                ? _penguinFactory.CreateThermal(id, Parameters.ThermalSettings)
+                : _penguinFactory.Create(Parameters.PenguinKind, id);
             _penguins.Add(id, penguin);
             _initialPositions.Add(position);
             _moveOrder[id - 1] = id;

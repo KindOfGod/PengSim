@@ -103,6 +103,17 @@ public sealed class HexMap : IHexMap
     }
 
     /// <inheritdoc />
+    public PenguinPosition? GetCellInDirection(PenguinPosition position, int direction, ushort distance)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(direction);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(direction, NeighborOffsets.Length);
+        var (offsetQ, offsetR) = NeighborOffsets[direction];
+        var q = position.Q + offsetQ * distance;
+        var r = position.R + offsetR * distance;
+        return Contains(q, r) ? new PenguinPosition((ushort)q, (ushort)r) : null;
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// Draws from the two narrowest of the q, r and r - q ranges and retries cells outside the hexagon.
     /// At least 75% of the draws hit the map in worst case.

@@ -10,7 +10,21 @@ Escape in a prompt returns to the menu.
 
 Press **Enter** to calculate all steps at once, or **P** to calculate them one at a time with a progress bar. When generation finishes, review the elapsed time, speed, and simulation details, then press **Enter** to analyze the run from its starting positions.
 
-Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement. Wind and temperature are part of the code but do not affect movement yet.
+Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement.
+
+## Try the FF1 model
+
+Choose **[2] Simulation from code**, paste the following line, and select **0 None** for logging. Press **Enter** to run, then **Enter** to open playback.
+
+```text
+23y23y23y1F4y0y1y385y3E8y0z6978y0z76Cy0zn91AyZSEy0y0
+```
+
+This run starts 500 thermal penguins uniformly on a hexagon with 35 cells per side (seed 901). It simulates 1,000 minutes at −23.3 °C with a 19 m/s wind from the west. To compare priorities from exactly the same starting positions, change only `ZSE` to `ESZ` in the code.
+
+To set up your own run, choose **[1] Simulation from parameters** and select penguin kind **1 Thermal**. The first applicable rule in the chosen order determines the action. **Z** explores after five stagnant minutes under adverse conditions, **S** heads toward a visible group when seeking shelter, and **E** compares nearby cells with staying for five minutes. If a preferred local move is blocked, E accepts only a destination with a better forecast than staying. If none is free, the penguin stays.
+
+The wind options are **Direct**, **Linear** and **Quadratic**. Direct shelter needs an immediate upwind neighbor. The other options use the nearest upwind penguin up to four cells away. Huddle warming can rise linearly or quadratically with the share of occupied neighbors. The example uses direct wind shelter and linear warming.
 
 ## Simulation flow
 
@@ -65,7 +79,7 @@ The **main map** shows the area you are looking at. The **minimap** shows the wh
 
 ## Simulation storage and limits
 
-A run is described by `ISimulationParameters`: three hexagon side lengths A, B and C, the penguin population, distribution, kind and seed, the number of steps, wind and temperature. `IHexMap` holds the map built from the sides and does all hex geometry: the inside check, neighbors, distances, the center cell, and random cells. `ISimulationParametersCodec` turns parameters into a short code and back. The code is hex numbers separated by `y`, with floats stored by their raw bits, so decoding gives back exactly the same values.
+A run is described by `ISimulationParameters`: the map dimensions, population, distribution, kind, seed, duration and weather. Thermal runs also specify rule order, wind shelter and huddle warming. `IHexMap` supplies the map geometry. `ISimulationParametersCodec` stores the parameters in fields separated by `y`. Thermal codes append the rule order and the two model choices.
 
 Positions use axial hex coordinates with the origin (0, 0) at the hexagon's bottom-left corner. **R** is the row, counted upward from the bottom side. **Q** is the top-left-to-bottom-right diagonal, counted to the right from the lower-left side. Neighbors differ by (±1, 0), (0, ±1) or ±(1, 1). A cell is on the map when 0 ≤ R ≤ B + C − 2, 0 ≤ Q ≤ A + C − 2, and −(A − 1) ≤ R − Q ≤ B − 1, so coordinates are never negative.
 

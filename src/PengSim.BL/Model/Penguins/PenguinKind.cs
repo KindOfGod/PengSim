@@ -5,4 +5,7 @@ public enum PenguinKind
 {
     /// <summary>Steps toward the map center whenever a closer cell is free.</summary>
     CenterApproaching,
+
+    /// <summary>Rank the next step using group sight, stagnation and a personal thermal forecast.</summary>
+    Thermal = 1,
 }

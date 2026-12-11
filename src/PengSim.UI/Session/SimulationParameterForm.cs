@@ -52,6 +52,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         if (AskCount(screen, entered, 4, "Number of penguins", maxPopulation) is not { } population
             || AskChoice<PenguinDistribution>(screen, entered, 5, "Start distribution") is not { } distribution
             || AskChoice<PenguinKind>(screen, entered, 6, "Penguin kind") is not { } penguinKind
+            || ReadThermalSettings(screen, entered, penguinKind) is not { } thermalSettings
             || AskCount(screen, entered, 7, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
             || ReadEnvironment(screen, entered, 8, WindDirection, steps) is not { } windDirection
             || ReadEnvironment(screen, entered, 9, WindSpeed, steps) is not { } windSpeed
@@ -69,6 +70,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
             PenguinPopulation = population,
             PenguinDistribution = distribution,
             PenguinKind = penguinKind,
+            ThermalSettings = thermalSettings,
             Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = steps,
             WindDirection = windDirection,
@@ -105,18 +107,58 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
     /// name, and adds the answer to <paramref name="entered"/>. The choices are listed from the enum, so a new
     /// value appears without changing the form.
     /// </summary>
-    private static TEnum? AskChoice<TEnum>(ISessionScreen screen, List<string> entered, int fieldNumber, string label)
+    private static TEnum? AskChoice<TEnum>(
+        ISessionScreen screen, List<string> entered, int fieldNumber, string label, TEnum? defaultChoice = null)
         where TEnum : struct, Enum
     {
         var choices = string.Join(", ", Enum.GetValues<TEnum>().Select(value => $"{Convert.ToInt32(value)} {value}"));
-        var choice = FormPrompt.AskParsed(screen, FieldTitle(fieldNumber), entered, $"{label}: {choices}",
-            ParseChoice<TEnum>, "Enter the number or name of a listed choice.");
+        var defaultHint = defaultChoice.HasValue ? $" (Enter for {defaultChoice})" : "";
+        var choice = FormPrompt.AskParsed<TEnum>(screen, FieldTitle(fieldNumber), entered, $"{label}: {choices}{defaultHint}",
+            input => input.Length == 0 ? defaultChoice : ParseChoice<TEnum>(input),
+            "Enter the number or name of a listed choice.");
         if (choice is { } answer)
         {
             entered.Add($"{label}: {answer}");
         }
 
         return choice;
+    }
+
+    /// <summary>Collects the three FF1 choices as part of the penguin kind field.</summary>
+    private static ThermalRuleSettings? ReadThermalSettings(ISessionScreen screen, List<string> entered, PenguinKind kind)
+    {
+        var defaults = ThermalRuleSettings.Default;
+        if (kind != PenguinKind.Thermal)
+        {
+            return defaults;
+        }
+
+        var orders = ThermalRuleSettings.Orders.ToList();
+        int? ParseOrder(string input)
+        {
+            var code = input.Length == 0 ? defaults.Order : input.ToUpperInvariant();
+            var index = orders.IndexOf(code);
+            return index < 0 ? null : index;
+        }
+
+        const int fieldNumber = 6;
+        var label = $"Rule order (Z = random, S = sight, E = energy): {string.Join(", ", orders)} (Enter for {defaults.Order})";
+        if (FormPrompt.AskParsed<int>(screen, FieldTitle(fieldNumber), entered, label, ParseOrder,
+                "Enter one of the listed three-letter orders.") is not { } orderIndex)
+        {
+            return null;
+        }
+
+        var order = orders[orderIndex];
+        var answers = new List<string>(entered) { $"Rule order: {order}" };
+        if (AskChoice<ThermalWindLaw>(screen, answers, fieldNumber, "Wind shelter", defaults.Wind) is not { } wind
+            || AskChoice<ThermalHeatLaw>(screen, answers, fieldNumber, "Huddle heat", defaults.Heat) is not { } heat)
+        {
+            return null;
+        }
+
+        entered.Add($"Rules: {order}, wind {wind}, heat {heat}");
+        return new ThermalRuleSettings(order, wind, heat);
     }
 
     /// <summary>
@@ -139,7 +181,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
     private static TEnum? ParseChoice<TEnum>(string input)
         where TEnum : struct, Enum
     {
-        if (Enum.TryParse<TEnum>(input, ignoreCase: true, out var value) && Enum.IsDefined(value))
+        if (!input.Contains(',') && Enum.TryParse<TEnum>(input, ignoreCase: true, out var value) && Enum.IsDefined(value))
         {
             return value;
         }

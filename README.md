@@ -10,13 +10,19 @@ Escape in a prompt returns to the menu.
 
 Press **Enter** to calculate all steps at once, or **P** to calculate them one at a time with a progress bar. When generation finishes, review the elapsed time, speed, and simulation details, then press **Enter** to analyze the run from its starting positions.
 
-Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement. Wind and temperature are part of the code but do not affect movement yet.
+Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement.
 
 ### Try the minimal huddle rule
 
-Choose **[3] Demo simulation** for the starting weights, or select **2 MinimalHuddle** under **[1] Simulation from parameters**. Enter X, Y and Z separated by spaces, or press Enter for **2 1 10**. A visible bird at distance d contributes X/d to a candidate field, with another Y/d for a bird directly upwind when wind is present. Distances 1 through 5 count. Z limits visibility in hex steps. Both weights accept whole numbers from 0 to 65535, and Z ranges from 1 to 65535.
+Choose **[3] Demo simulation** or select **4 PersistentHuddle** under **[1] Simulation from parameters**. Enter X (neighbor weight), Y (wind weight), Z (sight in hexes), and H (forecast steps), or press Enter for **2 1 10 4**. Each parameter is a whole number up to 65535. Both weights can be zero. Z and H start at one.
 
-Paste `19y19y19y50y0y2y2Ay64y0z2328y0z1F4y0zn7D0y2y1yA` into **[2] Simulation from code** for 80 birds, seed 42 and 100 steps. The last three hex segments store X, Y and Z.
+A bird starts with wellbeing zero. After each move it adds the signed score of its actual field. A filled ring position at distance d contributes +X/d and a missing one −X/d. In wind the upwind position also contributes +Y/d or −Y/d. The first five rings within sight count. An exposed edge gives the same penalty as empty ground. Wind speed above zero activates the wind term.
+
+Each bird first checks staying and then its free neighbors. A local field qualifies if the forecast W + H × F is strictly positive. It stays if possible, otherwise it takes the highest-scoring qualifying neighbor. If none qualifies it searches for free fields adjacent to a visible group of at least two neighboring other birds. It considers paths of up to Z steps, preferring the nearest qualifying group field and otherwise the nearest group field strictly better than its best local option. The first step may be colder. With no reachable improvement it explores a random free direction. An entirely blocked bird stays. CSV and Parquet state columns expose wellbeing, actual field score and the planned stage.
+
+Use **[2] Simulation from code** with `AyAyAy50y0y3y2Ay64y0z2328y0z1F4y0zn7D0y2y1yAy4` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. This kind 3 baseline selects a fresh group destination each turn. To try the persistent target with 500 birds, use `18y18y18y1F4y0y4y2Ay64y0z2328y0z1F4y0zn7D0y2y1yAy4`. Kind 4 keeps a reachable group destination while it improves on the current cell and local shelter is insufficient. Kind 2 replays the earlier three-parameter rule.
+
+![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)
 
 ## Simulation flow
 

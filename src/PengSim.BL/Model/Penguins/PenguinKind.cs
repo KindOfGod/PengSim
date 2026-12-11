@@ -7,5 +7,11 @@ public enum PenguinKind
     CenterApproaching,
 
     /// <summary>Seeks nearby penguins and wind shelter using weighted hex rings.</summary>
-    MinimalHuddle = 2,
+    LegacyHuddle = 2,
+
+    /// <summary>Tracks accumulated wellbeing and seeks shelter when the local forecast is insufficient.</summary>
+    MinimalHuddle = 3,
+
+    /// <summary>Keeps a reachable group target while its field still improves on the current cell.</summary>
+    PersistentHuddle = 4,
 }

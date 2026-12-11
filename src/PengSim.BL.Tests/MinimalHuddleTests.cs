@@ -12,13 +12,18 @@ namespace PengSim.BL.Tests;
 public sealed class MinimalHuddleTests(ITestOutputHelper output)
 {
     [Theory]
-    [InlineData(42)]
-    [InlineData(43)]
-    [InlineData(44)]
-    public void Starting_weights_form_groups_and_replay_every_parallel_step(ushort seed)
+    [InlineData(42, true)]
+    [InlineData(42, false)]
+    [InlineData(43, false)]
+    [InlineData(44, false)]
+    public void Starting_weights_form_groups_and_replay_every_parallel_step(ushort seed, bool wellbeing)
     {
         ISimulationParametersCodec codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
         var code = $"19y19y19y50y0y2y{seed:X}y64y0z2328y0z1F4y0zn7D0y2y1yA";
+        if (wellbeing)
+        {
+            code = $"19y19y19y50y0y3y{seed:X}y64y0z2328y0z1F4y0zn7D0y2y1yAy4";
+        }
         using var first = new SimulationEngine(codec, new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());
         using var replay = new SimulationEngine(codec, new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());
         first.CreateSimulation(code, LoggingKind.None, 1).Exec();

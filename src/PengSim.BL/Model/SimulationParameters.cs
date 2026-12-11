@@ -79,7 +79,12 @@ public sealed record SimulationParameters : ISimulationParameters
         }
 
         ArgumentOutOfRangeException.ThrowIfZero(Huddle.SightRange);
-        if (PenguinKind != PenguinKind.MinimalHuddle && Huddle != HuddleSettings.Default)
+        ArgumentOutOfRangeException.ThrowIfZero(Huddle.ForecastSteps);
+        if (PenguinKind == PenguinKind.LegacyHuddle && Huddle.ForecastSteps != HuddleSettings.Default.ForecastSteps)
+        {
+            throw new ArgumentException("Legacy codes only support X, Y and Z.", nameof(Huddle));
+        }
+        if (PenguinKind is not (PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.LegacyHuddle) && Huddle != HuddleSettings.Default)
         {
             throw new ArgumentException("Custom huddle settings require the MinimalHuddle kind.", nameof(Huddle));
         }

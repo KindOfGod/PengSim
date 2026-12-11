@@ -57,7 +57,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         }
 
         var huddle = HuddleSettings.Default;
-        if (penguinKind == PenguinKind.MinimalHuddle)
+        if (penguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle)
         {
             if (ReadHuddleSettings(screen, entered) is not { } settings)
             {
@@ -96,12 +96,12 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
     private static HuddleSettings? ReadHuddleSettings(ISessionScreen screen, List<string> entered)
     {
         var defaults = HuddleSettings.Default;
-        var label = $"X neighbor weight, Y upwind bonus, Z sight (hexes) [Enter: {defaults.NeighborWeight} {defaults.WindWeight} {defaults.SightRange}]";
+        var label = $"X neighbors, Y wind, Z sight, H forecast [Enter: {defaults.NeighborWeight} {defaults.WindWeight} {defaults.SightRange} {defaults.ForecastSteps}]";
         var settings = FormPrompt.AskParsed<HuddleSettings>(screen, FieldTitle(6), entered, label, ParseHuddleSettings,
-            "Enter three whole numbers. X and Y range from 0 to 65535, Z from 1 to 65535.");
+            "Enter X Y Z H. Weights may be zero. Z and H must be positive. Maximum 65535 each.");
         if (settings is { } value)
         {
-            entered.Add($"Huddle weights X={value.NeighborWeight}, Y={value.WindWeight}, sight Z={value.SightRange}");
+            entered.Add($"Huddle weights X={value.NeighborWeight}, Y={value.WindWeight}, Z={value.SightRange}, H={value.ForecastSteps}");
         }
         return settings;
     }
@@ -114,10 +114,11 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         }
 
         var fields = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (fields.Length == 3 && ushort.TryParse(fields[0], out var x) &&
-            ushort.TryParse(fields[1], out var y) && ushort.TryParse(fields[2], out var z) && z > 0)
+        if (fields.Length == 4 && ushort.TryParse(fields[0], out var x) &&
+            ushort.TryParse(fields[1], out var y) && ushort.TryParse(fields[2], out var z) && z > 0 &&
+            ushort.TryParse(fields[3], out var h) && h > 0)
         {
-            return new HuddleSettings(x, y, z);
+            return new HuddleSettings(x, y, z, h);
         }
         return null;
     }

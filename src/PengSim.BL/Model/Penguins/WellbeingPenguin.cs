@@ -1,0 +1,258 @@
+using PengSim.BL.Contracts;
+using PengSim.BL.Model.Environment;
+
+namespace PengSim.BL.Model.Penguins;
+
+/// <summary>Compares local wellbeing forecasts and seeks reachable shelter when cooling persists.</summary>
+internal sealed class WellbeingPenguin(ushort id, HuddleSettings settings, bool keepTarget = false) : Penguin(id), IWellbeingPenguin
+{
+    private const int Rings = 5;
+    private const int Scale = 60;
+    private static readonly IReadOnlyList<string> Columns = Array.AsReadOnly(new[]
+        { "wellbeing", "field_score", "planning_stage" });
+    private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
+    private IReadOnlySet<PenguinPosition>? _occupied;
+    private PenguinPosition? _target;
+    private long _wellbeing;
+    private int _lastScore;
+    private int _stage;
+
+    public override IReadOnlyList<string> StateColumns => Columns;
+
+    public override void WriteState(Span<double> values)
+    {
+        values[0] = (double)_wellbeing / Scale;
+        values[1] = (double)_lastScore / Scale;
+        values[2] = _stage;
+    }
+
+    void IPreparedPenguin.PrepareMoves(IReadOnlySet<PenguinPosition> occupied, Random random)
+    {
+        _occupied = occupied;
+        random.Shuffle(_directions);
+    }
+
+    void IWellbeingPenguin.Settle(IHexMap map, PenguinPosition current, IReadOnlySet<PenguinPosition> occupied, Weather weather)
+    {
+        _lastScore = FieldScore(map, current, current, occupied, weather);
+        _wellbeing += _lastScore;
+    }
+
+    private protected override DesiredMoves RankMoves(ISimulationStep start, Weather weather)
+    {
+        var occupied = _occupied ?? throw new InvalidOperationException("Prepare moves before planning.");
+        var current = start.Positions[Id - 1];
+        var previousTarget = _target;
+        _target = null;
+        _stage = 1;
+        var local = FieldScore(start.Map, current, current, occupied, weather);
+        if (SustainsWellbeing(local))
+        {
+            return (current, null, null, null, null, null, null);
+        }
+        Span<PenguinPosition> options = stackalloc PenguinPosition[7];
+        options[0] = current;
+        var count = 1;
+        foreach (var direction in _directions)
+        {
+            if (start.Map.GetCellInDirection(current, direction, 1) is { } cell && !occupied.Contains(cell))
+            {
+                options[count++] = cell;
+            }
+        }
+        options = options[..count];
+        if (count == 1)
+        {
+            return (current, null, null, null, null, null, null);
+        }
+
+        Span<PenguinPosition?> choices = stackalloc PenguinPosition?[7];
+        choices.Clear();
+        var bestLocal = local;
+        Span<(int NegativeScore, int Index)> safe = stackalloc (int, int)[6];
+        var safeCount = 0;
+        for (var index = 1; index < count; index++)
+        {
+            var score = FieldScore(start.Map, options[index], current, occupied, weather);
+            bestLocal = Math.Max(bestLocal, score);
+            if (SustainsWellbeing(score))
+            {
+                safe[safeCount++] = (-score, index);
+            }
+        }
+        if (safeCount > 0)
+        {
+            safe[..safeCount].Sort();
+            for (var index = 0; index < safeCount; index++)
+            {
+                choices[index] = options[safe[index].Index];
+            }
+            choices[safeCount] = current;
+        }
+        else if (FindShelterStep(start, options, occupied, weather, bestLocal, local, previousTarget) is { } route)
+        {
+            _stage = 2;
+            if (keepTarget)
+            {
+                _target = route.Target;
+            }
+            choices[0] = route.First;
+            choices[1] = current;
+        }
+        else
+        {
+            _stage = 3;
+            for (var index = 1; index < count; index++)
+            {
+                choices[index - 1] = options[index];
+            }
+            choices[count - 1] = current;
+        }
+        return (choices[0], choices[1], choices[2], choices[3], choices[4], choices[5], choices[6]);
+    }
+
+    private bool SustainsWellbeing(int score)
+    {
+        return _wellbeing + (long)settings.ForecastSteps * score > 0;
+    }
+
+    private int FieldScore(IHexMap map, PenguinPosition cell, PenguinPosition observer,
+        IReadOnlySet<PenguinPosition> occupied, Weather weather)
+    {
+        var score = EmptyScore(weather);
+        var windy = weather.WindSpeedMetersPerSecond > 0;
+        Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * Rings];
+        for (ushort distance = 1; distance <= Math.Min((int)settings.SightRange, Rings); distance++)
+        {
+            var count = map.GetRing(cell, distance, ring);
+            var upwind = windy ? map.GetCellInDirection(cell, weather.UpwindDirection, distance) : null;
+            // Each missing position (including beyond an edge) represents exposure.
+            var sum = 0;
+            foreach (var neighbor in ring[..count])
+            {
+                if (neighbor != observer && occupied.Contains(neighbor) && map.Distance(observer, neighbor) <= settings.SightRange)
+                {
+                    sum += 2 * settings.NeighborWeight;
+                    if (neighbor == upwind)
+                    {
+                        sum += 2 * settings.WindWeight;
+                    }
+                }
+            }
+            score += sum * (Scale / distance);
+        }
+        return score;
+    }
+
+    private (PenguinPosition First, PenguinPosition Target)? FindShelterStep(ISimulationStep start, ReadOnlySpan<PenguinPosition> options,
+        IReadOnlySet<PenguinPosition> occupied, Weather weather, int bestLocal, int currentScore, PenguinPosition? previousTarget)
+    {
+        var current = options[0];
+        // Without another visible bird all fields have the same exposure.
+        if (settings.NeighborWeight == 0 &&
+            (settings.WindWeight == 0 || weather.WindSpeedMetersPerSecond == 0))
+        {
+            return null;
+        }
+        var targets = new Dictionary<PenguinPosition, int>();
+        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
+        foreach (var member in start.Positions)
+        {
+            if (member == current || start.Map.Distance(current, member) > settings.SightRange)
+            {
+                continue;
+            }
+            var count = start.Map.GetNeighbors(member, neighbors);
+            var grouped = false;
+            foreach (var neighbor in neighbors[..count])
+            {
+                if (neighbor != current && occupied.Contains(neighbor) && start.Map.Distance(current, neighbor) <= settings.SightRange)
+                {
+                    grouped = true;
+                    break;
+                }
+            }
+            if (!grouped)
+            {
+                continue;
+            }
+            foreach (var cell in neighbors[..count])
+            {
+                if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && start.Map.Distance(current, cell) <= settings.SightRange)
+                {
+                    targets.Add(cell, FieldScore(start.Map, cell, current, occupied, weather));
+                }
+            }
+        }
+        if (previousTarget is { } target && targets.TryGetValue(target, out var score) && score > currentScore)
+        {
+            var retained = FirstStepToShelter(start.Map, options, occupied, targets, currentScore, target);
+            if (retained.HasValue)
+            {
+                return retained;
+            }
+        }
+        if (!targets.Values.Any(score => score > bestLocal))
+        {
+            return null;
+        }
+        return FirstStepToShelter(start.Map, options, occupied, targets, bestLocal);
+    }
+
+    private int EmptyScore(Weather weather)
+    {
+        var emptyScore = 0;
+        var depth = Math.Min((int)settings.SightRange, Rings);
+        var windy = weather.WindSpeedMetersPerSecond > 0;
+        for (var distance = 1; distance <= depth; distance++)
+        {
+            emptyScore -= (6 * distance * settings.NeighborWeight + (windy ? settings.WindWeight : 0)) * (Scale / distance);
+        }
+
+        return emptyScore;
+    }
+
+    private (PenguinPosition First, PenguinPosition Target)? FirstStepToShelter(IHexMap map, ReadOnlySpan<PenguinPosition> options,
+        IReadOnlySet<PenguinPosition> occupied, Dictionary<PenguinPosition, int> targets, int bestLocal, PenguinPosition? onlyTarget = null)
+    {
+        var recoveryPossible = targets.Values.Any(SustainsWellbeing);
+        var visited = new HashSet<PenguinPosition> { options[0] };
+        var queue = new Queue<(PenguinPosition Cell, PenguinPosition First, int Distance)>();
+        (PenguinPosition First, PenguinPosition Target)? betterStep = null;
+        foreach (var first in options[1..])
+        {
+            visited.Add(first);
+            queue.Enqueue((first, first, 1));
+        }
+        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
+        while (queue.TryDequeue(out var path))
+        {
+            if (path.Cell == onlyTarget)
+            {
+                return (path.First, path.Cell);
+            }
+            if (onlyTarget is null && targets.TryGetValue(path.Cell, out var score) && score > bestLocal)
+            {
+                betterStep ??= (path.First, path.Cell);
+                if (!recoveryPossible || SustainsWellbeing(score))
+                {
+                    return (path.First, path.Cell);
+                }
+            }
+            if (path.Distance >= settings.SightRange)
+            {
+                continue;
+            }
+            var count = map.GetNeighbors(path.Cell, neighbors);
+            foreach (var next in neighbors[..count])
+            {
+                if (occupied.Contains(next) || !visited.Add(next))
+                {
+                    continue;
+                }
+                queue.Enqueue((next, path.First, path.Distance + 1));
+            }
+        }
+        return betterStep;
+    }
+}

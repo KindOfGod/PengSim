@@ -12,7 +12,7 @@ namespace PengSim.BL.Serialization;
 /// <remarks>
 /// The code starts with eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
 /// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
-/// MinimalHuddle appends X, Y and Z as three more segments.
+/// LegacyHuddle appends X, Y and Z. MinimalHuddle appends X, Y, Z and H.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
@@ -55,11 +55,15 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
-        if (parameters.PenguinKind == PenguinKind.MinimalHuddle)
+        if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.LegacyHuddle)
         {
             var huddle = parameters.Huddle;
             segments = [.. segments, IntegerToHex(huddle.NeighborWeight), IntegerToHex(huddle.WindWeight),
                 IntegerToHex(huddle.SightRange)];
+            if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle)
+            {
+                segments = [.. segments, IntegerToHex(huddle.ForecastSteps)];
+            }
         }
         return string.Join(SegmentDelimiter, segments);
     }
@@ -80,8 +84,13 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
         }
 
         var kind = (PenguinKind)HexToInteger<ushort>(segments[5]);
-        var minimal = kind == PenguinKind.MinimalHuddle;
-        var expectedCount = minimal ? CommonSegmentCount + 3 : CommonSegmentCount;
+        var minimal = kind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle;
+        var expectedCount = CommonSegmentCount + (kind switch
+        {
+            PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle => 4,
+            PenguinKind.LegacyHuddle => 3,
+            _ => 0
+        });
         if (segments.Length != expectedCount)
         {
             throw new ArgumentException($"Expected {expectedCount} segments for {kind}.", nameof(code));
@@ -95,9 +104,10 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
             PenguinKind = kind,
-            Huddle = minimal
+            Huddle = minimal || kind == PenguinKind.LegacyHuddle
                 ? new HuddleSettings(HexToInteger<ushort>(segments[11]), HexToInteger<ushort>(segments[12]),
-                    HexToInteger<ushort>(segments[13]))
+                    HexToInteger<ushort>(segments[13]),
+                    minimal ? HexToInteger<ushort>(segments[14]) : HuddleSettings.Default.ForecastSteps)
                 : HuddleSettings.Default,
             Seed = HexToInteger<ushort>(segments[6]),
             SimulatedSteps = HexToInteger<int>(segments[7]),

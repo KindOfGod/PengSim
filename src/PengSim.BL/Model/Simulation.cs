@@ -52,6 +52,8 @@ internal sealed class Simulation : ISimulation
 
     private readonly IPreparedPenguin[] _preparedPenguins;
 
+    private readonly IWellbeingPenguin[] _wellbeingPenguins;
+
     /// <inheritdoc />
     public IReadOnlyList<ISimulationStep> Frames { get; }
 
@@ -97,6 +99,7 @@ internal sealed class Simulation : ISimulation
         PlacePenguins();
         _preparedPenguins = _penguins.Values.OfType<IPreparedPenguin>().OrderBy(penguin => penguin.Id).ToArray();
 
+        _wellbeingPenguins = _preparedPenguins.OfType<IWellbeingPenguin>().ToArray();
         _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
         LogIfDue(0, Weather.GetWeather(0), _frames[0].Positions);
     }
@@ -107,6 +110,11 @@ internal sealed class Simulation : ISimulation
         var state = FreezeStepState();
         var preferences = PlanDesiredMoves(state.Frame, state.Weather);
         var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
+        Parallel.For(0, _wellbeingPenguins.Length, PlanningOptions, index =>
+        {
+            var bird = _wellbeingPenguins[index];
+            bird.Settle(_map, positions[bird.Id - 1], _occupiedCells, state.Weather);
+        });
         RecordStep(positions, state.Weather);
     }
 

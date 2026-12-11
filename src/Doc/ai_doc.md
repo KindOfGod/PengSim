@@ -452,3 +452,23 @@ After collision resolution, each bird accumulates exactly one final score in par
 Kind 4 (PersistentHuddle) remembers the chosen group-edge cell between consecutive stage-two decisions. It checks the group's presence, vacancy, visibility, a free route of at most Z steps and improvement over the bird's current field before committing to the next step. Local wellbeing decisions take priority. Losing a target triggers the original group search in the same turn. Only the destination is retained and each turn uses the current occupancy to route around other birds. This uses no additional random draws. Kind 3 preserves the previous rule and its replay codes for paired comparisons.
 
 Open question for the next experiment: how should a bird on the windward edge find shelter when the huddle blocks its view of the leeward side? Currently perception uses hex distance Z. Occupied cells block movement, while group detection and field evaluation can use birds beyond those cells within Z.
+
+## Direct group approach experiment
+
+Kind 5 separates the expected value of a visible group-edge field from the ability to reach it. A new target must improve on the current cell. Highest field score wins, then shortest hex distance, then axial coordinates. A remembered target stays preferred while free, visible at a group edge and better than the current field. The bird picks the initially free neighbor with the smallest squared straight-line distance to the target, even when the best available step is sideways or temporarily farther away. Equal steps use the existing seeded direction order. The bird can approach a destination behind an obstacle and can oscillate there. Stage one still takes priority. Kind 5 adds no random draws and uses the same X, Y, Z and H code segments as kinds 3 and 4. Older codes select their original behavior.
+
+## Fresh target selection on a larger map
+
+Kind 6 (ReevaluatingHuddle) uses the direct one-step approach of kind 5 and chooses the highest-scoring visible group-edge field afresh each turn. It uses no additional random draws and leaves kind 5 codes replayable. The comparison run uses 500 birds on a map with side lengths of 100, seed 42, Z = 10 and H = 4. Distribution 2 samples with the run RNG from the central hexagon with side lengths of 50. For other maps it halves each side length and rounds up. Its capacity is validated before placement. The new distribution does not change the draw sequence of existing codes.
+
+## Density in group search
+
+Kind 7 ranks visible group-edge targets first by the number of visible birds within three hex steps, then by field score and the existing distance and coordinate tie breakers. The current cell sets the minimum rank for an improvement. The target is recalculated each turn. The rule uses the same random draws as kind 6 and has a separate replay code.
+
+## Shelter around visible targets
+
+Kind 8 chooses a fresh group-edge target using the same weighted rings as the wellbeing field score. Sight range Z bounds which targets and groups the bird can discover. For a visible target it evaluates up to five rings from the destination, including shelter beyond Z from its current cell. Nearer ring positions weigh more, and wind adds the upwind term. A distant field beats a closer field when its score is higher. Ties still favor the closer one. The bird takes one free step toward the chosen field. Movement and random draws follow the prior direct approach.
+
+## Choosing the leeward side
+
+Kind 9 requires an improved field score before applying the stage-two leeward bonus. The bonus uses Y times the positive difference between occupied upwind and downwind slots over the same five weighted rings. Wind activates the bonus and the bird's own current position is excluded. It only changes target ranking. The bird still rechecks its goal each turn. The demo and the parameter form for kind 9 default to Z = 15. Sight still uses hex distance and occupied cells are transparent to target discovery. Older codes retain their behavior and the new rule uses the same random draws.

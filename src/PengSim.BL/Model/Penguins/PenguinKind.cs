@@ -14,4 +14,19 @@ public enum PenguinKind
 
     /// <summary>Keeps a reachable group target while its field still improves on the current cell.</summary>
     PersistentHuddle = 4,
+
+    /// <summary>Approaches a promising group cell one local step at a time.</summary>
+    DirectHuddle = 5,
+
+    /// <summary>Chooses the best visible group cell anew each turn and takes one local step toward it.</summary>
+    ReevaluatingHuddle = 6,
+
+    /// <summary>Prioritizes denser visible group neighborhoods in stage two.</summary>
+    DensityHuddle = 7,
+
+    /// <summary>Compares group-edge targets using the full shelter around each candidate within sight.</summary>
+    ShelterHuddle = 8,
+
+    /// <summary>Favors improved group fields on the leeward side.</summary>
+    LeewardHuddle = 9,
 }

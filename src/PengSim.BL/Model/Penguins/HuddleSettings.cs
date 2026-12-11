@@ -5,4 +5,7 @@ public readonly record struct HuddleSettings(ushort NeighborWeight, ushort WindW
 {
     /// <summary>Starting values for tuning the movement rule.</summary>
     public static HuddleSettings Default { get; } = new(2, 1, 10);
+
+    /// <summary>Starting values for the leeward target rule.</summary>
+    public static HuddleSettings LeewardDefault { get; } = Default with { SightRange = 15 };
 }

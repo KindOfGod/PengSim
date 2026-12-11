@@ -9,7 +9,7 @@ namespace PengSim.UI.Demo;
 /// <summary>The built-in demo run, used by the demo menu entry and when input or output is redirected.</summary>
 internal static class DemoPreset
 {
-    private const ushort HexSideLength = 125;
+    private const ushort HexSideLength = 100;
     private const ushort PenguinCount = 500;
     private const ushort IterationCount = 1_000;
     private const int TemperatureHundredths = -2000;
@@ -24,8 +24,9 @@ internal static class DemoPreset
         SideB = HexSideLength,
         SideC = HexSideLength,
         PenguinPopulation = PenguinCount,
-        PenguinDistribution = PenguinDistribution.Uniform,
-        PenguinKind = PenguinKind.PersistentHuddle,
+        PenguinDistribution = PenguinDistribution.CenteredUniform,
+        PenguinKind = PenguinKind.LeewardHuddle,
+        Huddle = HuddleSettings.LeewardDefault,
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,
         WindDirection = new ConstantFunction(0),

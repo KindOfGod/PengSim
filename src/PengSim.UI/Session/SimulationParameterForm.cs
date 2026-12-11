@@ -57,9 +57,10 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         }
 
         var huddle = HuddleSettings.Default;
-        if (penguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle)
+        if (penguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle)
         {
-            if (ReadHuddleSettings(screen, entered) is not { } settings)
+            if (ReadHuddleSettings(screen, entered, penguinKind == PenguinKind.LeewardHuddle
+                    ? HuddleSettings.LeewardDefault : HuddleSettings.Default) is not { } settings)
             {
                 return null;
             }
@@ -93,11 +94,10 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         return (parameters, loggingKind, logInterval);
     }
 
-    private static HuddleSettings? ReadHuddleSettings(ISessionScreen screen, List<string> entered)
+    private static HuddleSettings? ReadHuddleSettings(ISessionScreen screen, List<string> entered, HuddleSettings defaults)
     {
-        var defaults = HuddleSettings.Default;
         var label = $"X neighbors, Y wind, Z sight, H forecast [Enter: {defaults.NeighborWeight} {defaults.WindWeight} {defaults.SightRange} {defaults.ForecastSteps}]";
-        var settings = FormPrompt.AskParsed<HuddleSettings>(screen, FieldTitle(6), entered, label, ParseHuddleSettings,
+        var settings = FormPrompt.AskParsed<HuddleSettings>(screen, FieldTitle(6), entered, label, input => input.Length == 0 ? defaults : ParseHuddleSettings(input),
             "Enter X Y Z H. Weights may be zero. Z and H must be positive. Maximum 65535 each.");
         if (settings is { } value)
         {
@@ -108,11 +108,6 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
 
     private static HuddleSettings? ParseHuddleSettings(string input)
     {
-        if (input.Length == 0)
-        {
-            return HuddleSettings.Default;
-        }
-
         var fields = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (fields.Length == 4 && ushort.TryParse(fields[0], out var x) &&
             ushort.TryParse(fields[1], out var y) && ushort.TryParse(fields[2], out var z) && z > 0 &&

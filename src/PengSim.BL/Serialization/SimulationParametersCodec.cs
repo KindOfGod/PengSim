@@ -55,12 +55,12 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
-        if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.LegacyHuddle)
+        if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.LegacyHuddle)
         {
             var huddle = parameters.Huddle;
             segments = [.. segments, IntegerToHex(huddle.NeighborWeight), IntegerToHex(huddle.WindWeight),
                 IntegerToHex(huddle.SightRange)];
-            if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle)
+            if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle)
             {
                 segments = [.. segments, IntegerToHex(huddle.ForecastSteps)];
             }
@@ -84,10 +84,10 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
         }
 
         var kind = (PenguinKind)HexToInteger<ushort>(segments[5]);
-        var minimal = kind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle;
+        var minimal = kind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle;
         var expectedCount = CommonSegmentCount + (kind switch
         {
-            PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle => 4,
+            PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle => 4,
             PenguinKind.LegacyHuddle => 3,
             _ => 0
         });

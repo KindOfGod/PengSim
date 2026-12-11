@@ -73,6 +73,12 @@ public sealed record SimulationParameters : ISimulationParameters
                 nameof(PenguinDistribution), PenguinDistribution, "Unknown distribution.");
         }
 
+        if (PenguinDistribution == PenguinDistribution.CenteredUniform &&
+            PenguinPopulation > CenteredUniformDistribution.CreateRegion(mapWithValidSides).CellCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(PenguinPopulation), "The population must fit in the central hexagon.");
+        }
+
         if (!Enum.IsDefined(PenguinKind))
         {
             throw new ArgumentOutOfRangeException(nameof(PenguinKind), PenguinKind, "Unknown penguin kind.");
@@ -84,7 +90,7 @@ public sealed record SimulationParameters : ISimulationParameters
         {
             throw new ArgumentException("Legacy codes only support X, Y and Z.", nameof(Huddle));
         }
-        if (PenguinKind is not (PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.LegacyHuddle) && Huddle != HuddleSettings.Default)
+        if (PenguinKind is not (PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.LegacyHuddle) && Huddle != HuddleSettings.Default)
         {
             throw new ArgumentException("Custom huddle settings require the MinimalHuddle kind.", nameof(Huddle));
         }

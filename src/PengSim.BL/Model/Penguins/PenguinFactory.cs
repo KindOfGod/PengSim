@@ -12,7 +12,8 @@ public sealed class PenguinFactory : IPenguinFactory
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),
             PenguinKind.MinimalHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.Default),
-            PenguinKind.PersistentHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.Default, keepTarget: true),
+            PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.Default, kind),
+            PenguinKind.LeewardHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.LeewardDefault, kind),
             PenguinKind.LegacyHuddle => new MinimalHuddlePenguin(id, huddle ?? HuddleSettings.Default),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown penguin kind.")
         };

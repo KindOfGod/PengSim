@@ -472,3 +472,11 @@ Kind 8 chooses a fresh group-edge target using the same weighted rings as the we
 ## Choosing the leeward side
 
 Kind 9 requires an improved field score before applying the stage-two leeward bonus. The bonus uses Y times the positive difference between occupied upwind and downwind slots over the same five weighted rings. Wind activates the bonus and the bird's own current position is excluded. It only changes target ranking. The bird still rechecks its goal each turn. The demo and the parameter form for kind 9 default to Z = 15. Sight still uses hex distance and occupied cells are transparent to target discovery. Older codes retain their behavior and the new rule uses the same random draws.
+
+## Following the huddle edge downwind
+
+Kind 10 requires strictly positive forecast wellbeing at a visible destination in stage two. It ranks eligible fields by occupied and empty slots over the five weighted rings and the leeward bonus. Failing that, stage three takes the free neighboring cell with the greatest positive downwind projection that shares a neighboring group member with the current cell. A group member must itself touch another bird besides the observer. The projection uses the actual wind bearing. At 180 degrees downwind is north. Stage four uses the existing seeded random fallback if there is no suitable edge step. No additional random draws are needed. The demo now uses south wind, kind 10 and Z = 15.
+
+## Gathering before windward edge exploration
+
+Kind 11 keeps the local wellbeing rule and prioritizes positive recovery in stage two. A downwind edge step is available only with eight other birds within two hex steps and continued contact with a member of the same group. If no such step is possible, stage two also accepts strictly better fields with a still-negative forecast and can use a lone visible bird as a gathering point. These changes let sparse birds collect without requiring fully formed shelter in advance. The random fallback and seeded draw order are preserved. Kind 10 retains its original behavior.

@@ -83,6 +83,15 @@ public sealed class HexMap : IHexMap
     }
 
     /// <inheritdoc />
+    public double ProjectAlongBearing(PenguinPosition from, PenguinPosition to, double bearingDegrees)
+    {
+        var (sin, cos) = Math.SinCos(bearingDegrees * Math.PI / 180);
+        var deltaQ = to.Q - from.Q;
+        var deltaR = to.R - from.R;
+        return deltaQ * sin + deltaR * (Math.Sqrt(3) / 2 * cos - sin / 2);
+    }
+
+    /// <inheritdoc />
     public int GetNeighbors(PenguinPosition position, Span<PenguinPosition> neighbors)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(neighbors.Length, 6, nameof(neighbors));

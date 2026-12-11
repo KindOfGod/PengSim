@@ -25,11 +25,11 @@ internal static class DemoPreset
         SideC = HexSideLength,
         PenguinPopulation = PenguinCount,
         PenguinDistribution = PenguinDistribution.CenteredUniform,
-        PenguinKind = PenguinKind.LeewardHuddle,
+        PenguinKind = PenguinKind.DenseEdgeHuddle,
         Huddle = HuddleSettings.LeewardDefault,
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,
-        WindDirection = new ConstantFunction(0),
+        WindDirection = new ConstantFunction(18000),
         WindSpeed = new ConstantFunction(500),
         Temperature = new ConstantFunction(TemperatureHundredths),
     };

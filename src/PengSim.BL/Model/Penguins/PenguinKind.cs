@@ -29,4 +29,10 @@ public enum PenguinKind
 
     /// <summary>Favors improved group fields on the leeward side.</summary>
     LeewardHuddle = 9,
+
+    /// <summary>Follows the group edge downwind when visible shelter is insufficient.</summary>
+    WindFollowingHuddle = 10,
+
+    /// <summary>Allows incremental gathering and follows only sufficiently dense group edges.</summary>
+    DenseEdgeHuddle = 11,
 }

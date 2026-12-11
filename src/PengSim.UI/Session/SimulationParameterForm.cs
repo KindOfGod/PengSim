@@ -57,9 +57,9 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         }
 
         var huddle = HuddleSettings.Default;
-        if (penguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle)
+        if (penguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle)
         {
-            if (ReadHuddleSettings(screen, entered, penguinKind == PenguinKind.LeewardHuddle
+            if (ReadHuddleSettings(screen, entered, penguinKind is PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle
                     ? HuddleSettings.LeewardDefault : HuddleSettings.Default) is not { } settings)
             {
                 return null;

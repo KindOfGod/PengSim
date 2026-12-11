@@ -149,6 +149,46 @@ public sealed class WellbeingTests
         Assert.Equal(new PenguinPosition(expectedQ, 0), Plan(bird, positions, line));
     }
 
+    [Theory]
+    [InlineData(5, 3)]
+    [InlineData(0, 4)]
+    public void Bird_follows_the_group_to_the_north_in_south_wind(double windSpeed, int expectedStage)
+    {
+        IWellbeingPenguin bird = new WellbeingPenguin(1, HuddleSettings.LeewardDefault, PenguinKind.WindFollowingHuddle);
+        PenguinPosition[] positions = [Center, new(6, 5), new(7, 5)];
+        bird.PrepareMoves(positions.ToHashSet(), new Random(42));
+        ISimulationStep step = new SimulationStep(_map, Array.AsReadOnly(positions));
+        var choice = bird.GetDesiredMoves(step, new Weather(180, windSpeed, -20)).First;
+        var state = new double[3];
+        bird.WriteState(state);
+        Assert.Equal((double)expectedStage, state[2]);
+        if (windSpeed > 0)
+        {
+            Assert.Equal(new PenguinPosition(6, 6), choice);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 3)]
+    public void Dense_edge_rule_gathers_sparse_birds_and_reserves_circling_for_dense_groups(bool dense, int stage)
+    {
+        IWellbeingPenguin bird = new WellbeingPenguin(1, HuddleSettings.LeewardDefault, PenguinKind.DenseEdgeHuddle);
+        PenguinPosition[] positions = dense
+            ? [Center, new(6, 5), new(7, 5), new(7, 6), new(7, 7), new(6, 4), new(5, 4), new(5, 3), new(4, 4)]
+            : [Center, new(8, 5)];
+        bird.PrepareMoves(positions.ToHashSet(), new Random(42));
+        ISimulationStep step = new SimulationStep(_map, Array.AsReadOnly(positions));
+        var choice = bird.GetDesiredMoves(step, new Weather(180, 5, -20)).First;
+        var state = new double[3];
+        bird.WriteState(state);
+        Assert.Equal((double)stage, state[2]);
+        if (dense)
+        {
+            Assert.Equal(new PenguinPosition(6, 6), choice);
+        }
+    }
+
     private PenguinPosition? Plan(IWellbeingPenguin bird, PenguinPosition[] positions, IHexMap? map = null)
     {
         bird.PrepareMoves(positions.ToHashSet(), new Random(42));

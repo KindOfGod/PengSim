@@ -53,6 +53,10 @@ public interface IHexMap
     /// <summary>Returns the up to six neighbors of a cell that lie on the map.</summary>
     int GetNeighbors(PenguinPosition position, Span<PenguinPosition> neighbors);
 
+    /// <summary>Finds the cell a given number of steps along one of the six directions (east counterclockwise).
+    /// Returns null if the cell is outside the map.</summary>
+    PenguinPosition? GetCellInDirection(PenguinPosition position, int direction, ushort distance);
+
     /// <summary>Returns a uniformly random cell on the map, drawn from <paramref name="random"/>.</summary>
     PenguinPosition GetRandomPosition(Random random);
 }

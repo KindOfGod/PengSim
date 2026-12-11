@@ -38,6 +38,9 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinKind PenguinKind { get; init; }
 
     /// <inheritdoc />
+    public ThermalRuleSettings ThermalSettings { get; init; } = ThermalRuleSettings.Default;
+
+    /// <inheritdoc />
     public ushort Seed { get; init; }
 
     /// <inheritdoc />
@@ -73,6 +76,12 @@ public sealed record SimulationParameters : ISimulationParameters
         if (!Enum.IsDefined(PenguinKind))
         {
             throw new ArgumentOutOfRangeException(nameof(PenguinKind), PenguinKind, "Unknown penguin kind.");
+        }
+
+        if (PenguinKind == PenguinKind.Thermal)
+        {
+            ArgumentNullException.ThrowIfNull(ThermalSettings);
+            ThermalSettings.Validate();
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);

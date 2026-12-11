@@ -432,3 +432,9 @@ The recording phase passes the resolved position snapshot and the frozen weather
 ## Tracking penguin 1 in playback
 
 Each selected frame supplies the first ID-ordered position to both map panels. At each panel's zoom level the renderer projects it into the same bucket as the population count and draws a light-green 1 above the density and camera overlays. The digit also identifies the penguin in plain terminal output.
+
+## FF1 thermal penguins
+
+Kind 1 adds the team's thermal budget and configurable movement rules to the existing simulation. At the start of a minute, each agent plans from the same occupancy. The movement resolver tries the ranked destinations in the existing shuffled agent order. For a local energy decision the list contains only destinations strictly preferable to staying, followed by the current cell. Sight and exploration can accept a temporary local disadvantage.
+
+After placement and after each resolved minute, thermal agents observe their actual neighbors in ID order. They charge movement and thermal costs at the resolved positions and draw their direction tie-breakers from the simulation's seeded generator. The center-approaching agent uses its existing draws. The three extra thermal-code fields record the rule order, wind law and heat law so another run can reproduce the decisions.

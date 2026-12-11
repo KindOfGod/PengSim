@@ -10,8 +10,9 @@ namespace PengSim.BL.Serialization;
 
 /// <inheritdoc />
 /// <remarks>
-/// The code holds eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
+/// The code starts with eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
 /// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
+/// Thermal runs append the rule order (such as ZSE), wind law and heat law. Omitting all three selects their defaults.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
@@ -33,13 +34,13 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     /// </summary>
     private const char NegativeMarker = 'n';
 
-    /// <summary>The number of segments in a valid code.</summary>
+    /// <summary>The number of segments common to every parameter code.</summary>
     private const int SegmentCount = 11;
 
     /// <inheritdoc />
     public string Encode(ISimulationParameters parameters)
     {
-        string[] segments =
+        List<string> segments =
         [
             IntegerToHex(parameters.SideA),
             IntegerToHex(parameters.SideB),
@@ -54,6 +55,15 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
+        if (parameters.PenguinKind == PenguinKind.Thermal)
+        {
+            var settings = parameters.ThermalSettings;
+            settings.Validate();
+            segments.Add(settings.Order);
+            segments.Add(IntegerToHex((ushort)settings.Wind));
+            segments.Add(IntegerToHex((ushort)settings.Heat));
+        }
+
         return string.Join(SegmentDelimiter, segments);
     }
 
@@ -66,10 +76,17 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     public ISimulationParameters Decode(string code)
     {
         var segments = code.Split(SegmentDelimiter);
-        if (segments.Length != SegmentCount)
+        if (segments.Length is not (SegmentCount or SegmentCount + 3))
         {
             throw new ArgumentException(
-                $"The code must contain {SegmentCount} segments, but it contains {segments.Length}.", nameof(code));
+                $"Expected {SegmentCount} base segments and optionally three thermal settings.", nameof(code));
+        }
+
+        var kind = (PenguinKind)HexToInteger<ushort>(segments[5]);
+        var hasSettings = segments.Length > SegmentCount;
+        if (hasSettings && kind != PenguinKind.Thermal)
+        {
+            throw new ArgumentException("Only thermal penguins accept movement and shelter settings.", nameof(code));
         }
 
         var parameters = new SimulationParameters
@@ -79,7 +96,11 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             SideC = HexToInteger<ushort>(segments[2]),
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
-            PenguinKind = (PenguinKind)HexToInteger<ushort>(segments[5]),
+            PenguinKind = kind,
+            ThermalSettings = hasSettings
+                ? new ThermalRuleSettings(segments[11], (ThermalWindLaw)HexToInteger<ushort>(segments[12]),
+                    (ThermalHeatLaw)HexToInteger<ushort>(segments[13]))
+                : ThermalRuleSettings.Default,
             Seed = HexToInteger<ushort>(segments[6]),
             SimulatedSteps = HexToInteger<int>(segments[7]),
             WindDirection = DecodeEnvironmentFunction(segments[8]),

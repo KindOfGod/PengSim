@@ -10,4 +10,7 @@ public interface IPenguinFactory
     /// Throws an <see cref="ArgumentOutOfRangeException"/> for an unknown kind.
     /// </summary>
     IPenguin Create(PenguinKind kind, ushort id);
+
+    /// <summary>Creates a thermal penguin with the movement priorities and microclimate of this run.</summary>
+    IPenguin CreateThermal(ushort id, ThermalRuleSettings settings);
 }

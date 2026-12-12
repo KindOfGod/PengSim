@@ -35,14 +35,13 @@ public sealed record RunDescription(string ParameterCode, ISimulationParameters 
         return lines;
     }
 
+    /// <summary>Writes the kind's hyperparameters as <c>name=value</c> pairs, such as <c>neighbor_weight=2 wind_weight=1</c>.</summary>
     private static string FormatHyperparameters(ISimulationParameters parameters)
     {
-        var values = parameters.Hyperparameters;
-        var text = $"neighbor_weight={values.NeighborWeight} wind_weight={values.WindWeight} sight_range={values.SightRange}";
-        if (parameters.PenguinKind.TracksWellbeing())
-        {
-            text += $" forecast_steps={values.ForecastSteps}";
-        }
-        return text;
+        var values = parameters.Hyperparameters.ToList();
+        var pairs = HuddleHyperparameters.Names
+            .Take(parameters.PenguinKind.HyperparameterCount())
+            .Select((name, index) => $"{name}={values[index]}");
+        return string.Join(' ', pairs);
     }
 }

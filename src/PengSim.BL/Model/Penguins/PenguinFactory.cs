@@ -12,16 +12,7 @@ public sealed class PenguinFactory : IPenguinFactory
         return kind switch
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),
-            PenguinKind.LegacyHuddle => new LegacyHuddlePenguin(id, resolved),
-            PenguinKind.MinimalHuddle => new MinimalHuddlePenguin(id, resolved),
-            PenguinKind.PersistentHuddle => new PersistentHuddlePenguin(id, resolved),
-            PenguinKind.DirectHuddle => new DirectHuddlePenguin(id, resolved),
-            PenguinKind.ReevaluatingHuddle => new ReevaluatingHuddlePenguin(id, resolved),
-            PenguinKind.DensityHuddle => new DensityHuddlePenguin(id, resolved),
-            PenguinKind.ShelterHuddle => new ShelterHuddlePenguin(id, resolved),
-            PenguinKind.LeewardHuddle => new LeewardHuddlePenguin(id, resolved),
-            PenguinKind.WindFollowingHuddle => new WindFollowingHuddlePenguin(id, resolved),
-            PenguinKind.DenseEdgeHuddle => new DenseEdgeHuddlePenguin(id, resolved),
+            PenguinKind.Huddle => new HuddlePenguin(id, resolved),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown penguin kind.")
         };
     }

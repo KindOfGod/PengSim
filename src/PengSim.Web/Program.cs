@@ -34,7 +34,7 @@ app.MapGet("/api/schema", () =>
             Number = (int)kind,
             Defaults = kind.DefaultHyperparameters().ToList().Take(kind.HyperparameterCount()),
         }),
-        HyperparameterNames = new[] { "neighbor weight", "wind weight", "sight range", "forecast steps" },
+        HyperparameterNames = HuddleHyperparameters.Names.Select(name => name.Replace('_', ' ')),
         EnvironmentKinds = EnvironmentCoefficients.ByKind.Select(pair => new
         {
             Name = pair.Key.ToString(),

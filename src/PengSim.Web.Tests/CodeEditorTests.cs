@@ -8,14 +8,14 @@ namespace PengSim.Web.Tests;
 
 public sealed class CodeEditorTests
 {
-    private const string SouthWindCode = "64y64y64y1F4y2yBz2z1zFz4y2Ay2710y0z4650y0z1F4y0zn7D0";
+    private const string SouthWindCode = "64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z1F4y0zn7D0";
 
     private readonly ICodeEditor _editor = CreateEditor();
 
     [Theory]
     [InlineData(SouthWindCode)]
-    [InlineData("AyAyAy50y0y3z2z1zAz4y2Ay64y0z2328y0z1F4y0zn7D0")]
-    [InlineData("19y19y19y50y0y2z2z1zAy2Ay64y0z2328y0z1F4y0zn7D0")]
+    [InlineData("AyAyAy50y0y1z2z1zAz4y2Ay64y0z2328y0z1F4y0zn7D0")]
+    [InlineData("19y19y19y50y0y1z0z3z1z9y2Ay64y0z2328y0z1F4y0zn7D0")]
     [InlineData("19y19y19y50y0y0y2Ay64y2z0z1F4z18z3y1z0z1F4z64y3zn7D0zn5DCzA")]
     public void Decoding_and_encoding_returns_the_same_code(string code)
     {
@@ -43,7 +43,7 @@ public sealed class CodeEditorTests
             Temperature = new EnvironmentForm(EnvironmentFunctionKind.Constant, [-30.5m]),
         };
 
-        Assert.Equal("64y64y64y1F4y2yBzCz3z29z4y2Ay1Ey0z4650y0z1F4y0znBEA", _editor.Encode(form));
+        Assert.Equal("64y64y64y1F4y2y1zCz3z29z4y2Ay1Ey0z4650y0z1F4y0znBEA", _editor.Encode(form));
     }
 
     [Fact]

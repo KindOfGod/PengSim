@@ -5,13 +5,19 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// The shared rule of the wellbeing kinds. A bird stays, or steps to a neighbor, while its forecast stays positive.
-/// Otherwise it takes the derived kind's shelter step, then its group-edge step, and finally explores a free
-/// neighbor in its seeded direction order.
+/// Kind 1, the huddle rule. A bird accumulates wellbeing from the shelter of its field. It stays, or steps to a
+/// neighbor, while its forecast stays positive. Otherwise it gathers first and then follows the group edge: outside a
+/// crowd it heads for any better cell next to a visible bird; in a crowd it only accepts cells that keep its wellbeing
+/// positive and else follows the group edge downwind. Without either it explores a free neighbor in its seeded
+/// direction order.
 /// </summary>
-internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperparameters) : Penguin(id), IWellbeingPenguin
+internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : Penguin(id), IWellbeingPenguin
 {
-    private const int DensityRadius = 3;
+    /// <summary>The radius in which a bird counts the others to decide whether it stands in a crowd.</summary>
+    private const int CrowdRadius = 2;
+
+    /// <summary>The number of other birds within <see cref="CrowdRadius"/> from which a bird follows the group edge.</summary>
+    private const int MinimumCrowd = 8;
 
     /// <summary>The most cells a visible-bird buffer may hold on the stack, 4 KB, before it is rented instead.</summary>
     private const int MaxStackCells = 1024;
@@ -19,16 +25,12 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
         Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
     private IReadOnlySet<PenguinPosition>? _occupied;
-    private PenguinPosition? _target;
     private long _wellbeing;
     private int _lastScore;
     private PlanningStage _stage;
 
     /// <inheritdoc />
     public override IReadOnlyList<string> StateColumns => Columns;
-
-    /// <summary>Whether group-edge targets are scored from the target itself, including birds beyond sight.</summary>
-    private protected virtual bool ScoresTargetsFromTarget => false;
 
     /// <inheritdoc />
     public override void WriteState(Span<double> values)
@@ -57,8 +59,6 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
         var occupied = _occupied ?? throw new InvalidOperationException("Prepare moves before planning.");
         var map = start.Map;
         var current = start.Positions[Id - 1];
-        var previousTarget = _target;
-        _target = null;
         _stage = PlanningStage.Local;
         var currentScore = FieldScore(map, current, current, occupied, weather);
         if (SustainsWellbeing(currentScore))
@@ -75,21 +75,18 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
 
         Span<PenguinPosition?> choices = stackalloc PenguinPosition?[7];
         choices.Clear();
-        var bestLocalScore = currentScore;
-        var safeCount = RankSustainingNeighbors(map, freeNeighbors, current, occupied, weather, choices, ref bestLocalScore);
+        var safeCount = RankSustainingNeighbors(map, freeNeighbors, current, occupied, weather, choices);
         if (safeCount > 0)
         {
             choices[safeCount] = current;
             return ToDesiredMoves(choices);
         }
 
-        var context = new ShelterContext(map, start.Positions, current, occupied, weather, currentScore, bestLocalScore,
-            previousTarget, EdgeStep: null);
+        var context = new ShelterContext(map, start.Positions, current, occupied, weather, currentScore, EdgeStep: null);
         context = context with { EdgeStep = FindEdgeStep(context, freeNeighbors) };
         if (HasExposureContrast(weather) && FindShelterStep(context, freeNeighbors) is { } route)
         {
             _stage = PlanningStage.Shelter;
-            _target = route.Target;
             return (route.First, current, null, null, null, null, null);
         }
 
@@ -109,20 +106,41 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     }
 
     /// <summary>
-    /// Returns the first step and the target when the kind finds shelter worth heading for, or null to fall back
-    /// to the edge step or exploration. <paramref name="freeNeighbors"/> lists the free neighbors in seeded order.
+    /// Returns the first step and the target when the bird finds shelter worth heading for, or null to fall back to
+    /// the edge step or exploration. While gathering, meaning without an edge step, any better target counts,
+    /// including cells next to a single bird. In a crowd only targets that keep wellbeing positive count. Targets
+    /// that keep wellbeing positive always rank first. <paramref name="freeNeighbors"/> lists the free neighbors in
+    /// seeded order.
     /// </summary>
-    private protected abstract (PenguinPosition First, PenguinPosition Target)? FindShelterStep(
-        ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors);
-
-    /// <summary>Returns the kind's downwind step along the group edge, or null when it does not follow edges.</summary>
-    private protected virtual PenguinPosition? FindEdgeStep(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
+    private (PenguinPosition First, PenguinPosition Target)? FindShelterStep(
+        ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
     {
-        return null;
+        var gathering = context.EdgeStep is null;
+        var targets = CollectGroupEdgeTargets(context, includeLoneBirds: gathering);
+        var target = SelectTarget(context, targets, (0, context.CurrentScore), (cell, score) =>
+        {
+            var sustains = SustainsWellbeing(score);
+            if (score <= context.CurrentScore || (!gathering && !sustains))
+            {
+                return null;
+            }
+            return (sustains ? 1 : 0, score + LeewardBonus(context, cell));
+        });
+        return ApproachTarget(context, freeNeighbors, target);
+    }
+
+    /// <summary>Returns the downwind step along the group edge in a crowd, or null outside a crowd.</summary>
+    private PenguinPosition? FindEdgeStep(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
+    {
+        if (CountNearbyBirds(context, context.Current) < MinimumCrowd)
+        {
+            return null;
+        }
+        return FollowGroupEdge(context, freeNeighbors);
     }
 
     /// <summary>Whether staying on a field with this score for the forecast horizon keeps wellbeing positive.</summary>
-    private protected bool SustainsWellbeing(int score)
+    private bool SustainsWellbeing(int score)
     {
         return _wellbeing + (long)hyperparameters.ForecastSteps * score > 0;
     }
@@ -131,7 +149,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     /// Scores the free cells within sight that border a visible group, meaning a bird with another bird next to it.
     /// With <paramref name="includeLoneBirds"/> the cells around single birds count as well.
     /// </summary>
-    private protected Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
+    private Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
     {
         var capacity = VisibleBirdCapacity(context);
         if (capacity <= MaxStackCells)
@@ -152,32 +170,11 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
         }
     }
 
-    /// <summary>Returns the first step of a free path of at most sight-range steps to <paramref name="target"/>, or null.</summary>
-    private protected (PenguinPosition First, PenguinPosition Target)? FindPathToTarget(ShelterContext context,
-        ReadOnlySpan<PenguinPosition> freeNeighbors, Dictionary<PenguinPosition, int> targets, PenguinPosition target)
-    {
-        return SearchShelterPath(context, freeNeighbors, targets, context.CurrentScore, target);
-    }
-
-    /// <summary>
-    /// Returns the first step of the shortest free path to a target better than the best local field. A target
-    /// that sustains wellbeing wins over a closer one that only improves, if any target sustains it.
-    /// </summary>
-    private protected (PenguinPosition First, PenguinPosition Target)? FindPathToBetterShelter(ShelterContext context,
-        ReadOnlySpan<PenguinPosition> freeNeighbors, Dictionary<PenguinPosition, int> targets)
-    {
-        if (!targets.Values.Any(score => score > context.BestLocalScore))
-        {
-            return null;
-        }
-        return SearchShelterPath(context, freeNeighbors, targets, context.BestLocalScore, onlyTarget: null);
-    }
-
     /// <summary>
     /// Picks the best-rated target that beats <paramref name="threshold"/>: highest priority, then highest score,
     /// then shortest distance, then lowest coordinates. <paramref name="rate"/> returns null to skip a target.
     /// </summary>
-    private protected static PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, int> targets,
+    private static PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, int> targets,
         (int Priority, int Score) threshold, Func<PenguinPosition, int, (int Priority, int Score)?> rate)
     {
         PenguinPosition? best = null;
@@ -203,7 +200,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     /// Steps to the free neighbor closest to <paramref name="target"/> in straight-line distance, even if that step
     /// is sideways or blocked further on. Equal steps keep the seeded direction order. Returns null without a target.
     /// </summary>
-    private protected static (PenguinPosition First, PenguinPosition Target)? ApproachTarget(ShelterContext context,
+    private static (PenguinPosition First, PenguinPosition Target)? ApproachTarget(ShelterContext context,
         ReadOnlySpan<PenguinPosition> freeNeighbors, PenguinPosition? target)
     {
         if (target is not { } destination)
@@ -229,9 +226,9 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     /// Returns the wind weight times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
     /// the weighted rings within sight. Without wind or wind weight it is zero.
     /// </summary>
-    private protected int LeewardBonus(ShelterContext context, PenguinPosition target)
+    private int LeewardBonus(ShelterContext context, PenguinPosition target)
     {
-        var (map, _, observer, occupied, weather, _, _, _, _) = context;
+        var (map, _, observer, occupied, weather, _, _) = context;
         if (weather.WindSpeedMetersPerSecond <= 0 || hyperparameters.WindWeight == 0)
         {
             return 0;
@@ -256,13 +253,13 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
         return Math.Max(0, balance) * hyperparameters.WindWeight;
     }
 
-    /// <summary>Counts the other birds within <paramref name="maximumRadius"/> of <paramref name="cell"/> that the bird can see.</summary>
-    private protected int CountNearbyBirds(ShelterContext context, PenguinPosition cell, int maximumRadius = DensityRadius)
+    /// <summary>Counts the other birds within <see cref="CrowdRadius"/> of <paramref name="cell"/> that the bird can see.</summary>
+    private int CountNearbyBirds(ShelterContext context, PenguinPosition cell)
     {
-        var (map, _, observer, occupied, _, _, _, _, _) = context;
-        Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * DensityRadius];
+        var (map, _, observer, occupied, _, _, _) = context;
+        Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * CrowdRadius];
         var nearby = 0;
-        var radius = Math.Min(maximumRadius, (int)hyperparameters.SightRange);
+        var radius = Math.Min(CrowdRadius, (int)hyperparameters.SightRange);
         for (ushort distance = 1; distance <= radius; distance++)
         {
             var count = map.GetRing(cell, distance, ring);
@@ -281,9 +278,9 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     /// Returns the free neighbor that moves furthest downwind while it stays next to a neighboring group member,
     /// meaning a bird that touches another bird besides this one. Returns null without wind or such a step.
     /// </summary>
-    private protected static PenguinPosition? FollowGroupEdge(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
+    private static PenguinPosition? FollowGroupEdge(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
     {
-        var (map, _, current, occupied, weather, _, _, _, _) = context;
+        var (map, _, current, occupied, weather, _, _) = context;
         if (weather.WindSpeedMetersPerSecond <= 0)
         {
             return null;
@@ -331,17 +328,16 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
 
     /// <summary>
     /// Writes the free neighbors whose forecast stays positive, best score first, into <paramref name="choices"/>
-    /// and returns their count. Raises <paramref name="bestLocalScore"/> to the best neighbor score.
+    /// and returns their count.
     /// </summary>
     private int RankSustainingNeighbors(IHexMap map, ReadOnlySpan<PenguinPosition> freeNeighbors, PenguinPosition current,
-        IReadOnlySet<PenguinPosition> occupied, Weather weather, Span<PenguinPosition?> choices, ref int bestLocalScore)
+        IReadOnlySet<PenguinPosition> occupied, Weather weather, Span<PenguinPosition?> choices)
     {
         Span<(int NegativeScore, int Index)> sustaining = stackalloc (int, int)[6];
         var count = 0;
         for (var index = 0; index < freeNeighbors.Length; index++)
         {
             var score = FieldScore(map, freeNeighbors[index], current, occupied, weather);
-            bestLocalScore = Math.Max(bestLocalScore, score);
             if (SustainsWellbeing(score))
             {
                 sustaining[count++] = (-score, index);
@@ -360,7 +356,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     private Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context,
         ReadOnlySpan<PenguinPosition> visibleBirds, bool includeLoneBirds)
     {
-        var (map, _, current, occupied, weather, _, _, _, _) = context;
+        var (map, _, current, occupied, weather, _, _) = context;
         var targets = new Dictionary<PenguinPosition, int>();
         Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
         foreach (var member in visibleBirds)
@@ -375,7 +371,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
             {
                 if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && map.Distance(current, cell) <= hyperparameters.SightRange)
                 {
-                    targets.Add(cell, FieldScore(map, cell, current, occupied, weather, ScoresTargetsFromTarget));
+                    targets.Add(cell, FieldScore(map, cell, current, occupied, weather, fromTarget: true));
                 }
             }
         }
@@ -398,7 +394,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     /// </summary>
     private int CollectVisibleBirds(ShelterContext context, Span<PenguinPosition> buffer)
     {
-        var (map, positions, current, occupied, _, _, _, _, _) = context;
+        var (map, positions, current, occupied, _, _, _) = context;
         var sight = hyperparameters.SightRange;
         var count = 0;
         if (map.CountCellsInRadius(sight) < positions.Count)
@@ -441,53 +437,6 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
             }
         }
         return false;
-    }
-
-    private (PenguinPosition First, PenguinPosition Target)? SearchShelterPath(ShelterContext context,
-        ReadOnlySpan<PenguinPosition> freeNeighbors, Dictionary<PenguinPosition, int> targets, int threshold,
-        PenguinPosition? onlyTarget)
-    {
-        var recoveryPossible = targets.Values.Any(SustainsWellbeing);
-        var visited = new HashSet<PenguinPosition> { context.Current };
-        var queue = new Queue<(PenguinPosition Cell, PenguinPosition First, int Distance)>();
-        (PenguinPosition First, PenguinPosition Target)? betterStep = null;
-        foreach (var first in freeNeighbors)
-        {
-            visited.Add(first);
-            queue.Enqueue((first, first, 1));
-        }
-
-        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
-        while (queue.TryDequeue(out var path))
-        {
-            if (path.Cell == onlyTarget)
-            {
-                return (path.First, path.Cell);
-            }
-            if (onlyTarget is null && targets.TryGetValue(path.Cell, out var score) && score > threshold)
-            {
-                betterStep ??= (path.First, path.Cell);
-                if (!recoveryPossible || SustainsWellbeing(score))
-                {
-                    return (path.First, path.Cell);
-                }
-            }
-            if (path.Distance >= hyperparameters.SightRange)
-            {
-                continue;
-            }
-
-            var count = context.Map.GetNeighbors(path.Cell, neighbors);
-            foreach (var next in neighbors[..count])
-            {
-                if (context.Occupied.Contains(next) || !visited.Add(next))
-                {
-                    continue;
-                }
-                queue.Enqueue((next, path.First, path.Distance + 1));
-            }
-        }
-        return betterStep;
     }
 
     /// <summary>

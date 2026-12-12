@@ -86,10 +86,6 @@ public sealed record SimulationParameters : ISimulationParameters
 
         ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.SightRange);
         ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.ForecastSteps);
-        if (PenguinKind == PenguinKind.LegacyHuddle && Hyperparameters.ForecastSteps != HuddleHyperparameters.Default.ForecastSteps)
-        {
-            throw new ArgumentException("Legacy codes only support the neighbor weight, wind weight and sight range.", nameof(Hyperparameters));
-        }
         if (!PenguinKind.UsesHyperparameters() && Hyperparameters != HuddleHyperparameters.Default)
         {
             throw new ArgumentException("Custom hyperparameters require a huddle kind.", nameof(Hyperparameters));

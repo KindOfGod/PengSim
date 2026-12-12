@@ -6,14 +6,13 @@ namespace PengSim.CLI.Options;
 
 /// <inheritdoc />
 /// <remarks>
-/// The kind is read by name or number, ignoring case. Kind 2 takes up to three hyperparameters, kinds 3 to 11 up to
-/// four, and the other kinds none.
+/// The kind is read by name or number, ignoring case. Each kind takes up to its own number of hyperparameters, in
+/// the order of <see cref="HuddleHyperparameters.Names"/>.
 /// </remarks>
 internal sealed class KindOption : IKindOption
 {
     private const string OptionName = "kind";
     private const char Separator = ',';
-    private static readonly string[] HyperparameterNames = ["neighbor_weight", "wind_weight", "sight_range", "forecast_steps"];
 
     /// <inheritdoc />
     public KindSelection? Read(ICommandLineArguments arguments)
@@ -31,10 +30,10 @@ internal sealed class KindOption : IKindOption
         {
             throw new CommandLineUsageException(
                 $"--{OptionName} {FormatKind(kind)} takes at most {allowed} hyperparameter(s)"
-                + (allowed > 0 ? $": {string.Join(", ", HyperparameterNames[..allowed])}." : "."));
+                + (allowed > 0 ? $": {string.Join(", ", HuddleHyperparameters.Names.Take(allowed))}." : "."));
         }
 
-        return new KindSelection(kind, values.Select((value, index) => ParseValue(value, HyperparameterNames[index])).ToArray());
+        return new KindSelection(kind, values.Select((value, index) => ParseValue(value, HuddleHyperparameters.Names[index])).ToArray());
     }
 
     private static PenguinKind ParseKind(string text)

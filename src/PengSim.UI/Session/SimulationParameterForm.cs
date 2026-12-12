@@ -57,7 +57,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         }
 
         var hyperparameters = HuddleHyperparameters.Default;
-        if (penguinKind.TracksWellbeing())
+        if (penguinKind.UsesHyperparameters())
         {
             if (ReadHyperparameters(screen, entered, penguinKind.DefaultHyperparameters()) is not { } chosen)
             {

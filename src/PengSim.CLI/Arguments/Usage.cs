@@ -24,7 +24,7 @@ internal static class Usage
           --side-c <n>                Map rising diagonal length, at least 1.
           --penguins <n>              Number of penguins, at most the map's cell count.
           --distribution <name|n>     uniform (0), cluster (1) or centereduniform (2).
-          --kind <name|n>[,<values>]  Penguin kind, such as centerapproaching (0) or denseedgehuddle (11),
+          --kind <name|n>[,<values>]  Penguin kind: centerapproaching (0) or huddle (1),
                                       optionally followed by hyperparameters (see below).
           --steps <n>                 Steps to simulate.
           --wind-direction <function> Direction the wind comes from, in degrees (0 = north, clockwise).
@@ -33,12 +33,12 @@ internal static class Usage
           --seed <n>                  Seed from 0 to 65535. Default: random, kept in the parameter code.
 
         Hyperparameters, written after the kind and separated by commas, in this order. Values you leave off keep
-        the kind's defaults, or the code's values with --code. Kind 2 takes the first three, kinds 3 to 11 all four:
+        the kind's defaults, or the code's values with --code. Only huddle (1) takes them:
           neighbor_weight             Weight of a nearby bird, or of its absence, in a field score.
           wind_weight                 Extra weight of the upwind side.
           sight_range                 How far a bird sees, in hex steps, at least 1.
           forecast_steps              How many steps ahead wellbeing must stay positive, at least 1.
-          Example: --kind denseedgehuddle,2,1,15,4
+          Example: --kind huddle,2,1,15,4
 
         Functions over the steps (values are decimals, steps are whole numbers):
           constant:<value>
@@ -49,9 +49,9 @@ internal static class Usage
         Examples:
           dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 \
             --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
-            --kind denseedgehuddle --steps 10000 --wind-direction constant:180 --wind-speed constant:5 \
+            --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:5 \
             --temperature constant:-20
           dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 --code <code> \
-            --kind denseedgehuddle,3,1,12
+            --kind huddle,3,1,12
         """;
 }

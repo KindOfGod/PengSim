@@ -12,11 +12,11 @@ public readonly record struct HuddleHyperparameters(ushort NeighborWeight, ushor
     /// <summary>The number of hyperparameters. Their fixed order is neighbor weight, wind weight, sight range, forecast steps.</summary>
     public const int Count = 4;
 
-    /// <summary>Starting hyperparameters for most huddle kinds.</summary>
-    public static HuddleHyperparameters Default { get; } = new(2, 1, 10);
+    /// <summary>The names of the hyperparameters in their fixed order, as the CLI, the replay file and the editor show them.</summary>
+    public static IReadOnlyList<string> Names { get; } = ["neighbor_weight", "wind_weight", "sight_range", "forecast_steps"];
 
-    /// <summary>Starting hyperparameters for the leeward kinds, with a wider sight range.</summary>
-    public static HuddleHyperparameters LeewardDefault { get; } = Default with { SightRange = 15 };
+    /// <summary>Starting hyperparameters of the huddle kind.</summary>
+    public static HuddleHyperparameters Default { get; } = new(2, 1, 15);
 
     /// <summary>Returns the values in their fixed order.</summary>
     public IReadOnlyList<ushort> ToList()

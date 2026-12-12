@@ -19,10 +19,10 @@ public sealed class MinimalHuddleTests(ITestOutputHelper output)
     public void Starting_weights_form_groups_and_replay_every_parallel_step(ushort seed, bool wellbeing)
     {
         ISimulationParametersCodec codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
-        var code = $"19y19y19y50y0y2y{seed:X}y64y0z2328y0z1F4y0zn7D0y2y1yA";
+        var code = $"19y19y19y50y0y2z2z1zAy{seed:X}y64y0z2328y0z1F4y0zn7D0";
         if (wellbeing)
         {
-            code = $"19y19y19y50y0y3y{seed:X}y64y0z2328y0z1F4y0zn7D0y2y1yAy4";
+            code = $"19y19y19y50y0y3z2z1zAz4y{seed:X}y64y0z2328y0z1F4y0zn7D0";
         }
         using var first = new SimulationEngine(codec, new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());
         using var replay = new SimulationEngine(codec, new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());

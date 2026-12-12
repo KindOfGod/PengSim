@@ -9,9 +9,33 @@ namespace PengSim.BL.Model.Penguins;
 /// <param name="ForecastSteps">How many steps ahead a bird checks that its wellbeing stays positive. At least 1.</param>
 public readonly record struct HuddleHyperparameters(ushort NeighborWeight, ushort WindWeight, ushort SightRange, ushort ForecastSteps = 4)
 {
+    /// <summary>The number of hyperparameters. Their fixed order is neighbor weight, wind weight, sight range, forecast steps.</summary>
+    public const int Count = 4;
+
     /// <summary>Starting hyperparameters for most huddle kinds.</summary>
     public static HuddleHyperparameters Default { get; } = new(2, 1, 10);
 
     /// <summary>Starting hyperparameters for the leeward kinds, with a wider sight range.</summary>
     public static HuddleHyperparameters LeewardDefault { get; } = Default with { SightRange = 15 };
+
+    /// <summary>Returns the values in their fixed order.</summary>
+    public IReadOnlyList<ushort> ToList()
+    {
+        return [NeighborWeight, WindWeight, SightRange, ForecastSteps];
+    }
+
+    /// <summary>
+    /// Returns a copy whose first values, in the fixed order, are replaced by <paramref name="values"/>. Throws an
+    /// <see cref="ArgumentOutOfRangeException"/> for more than <see cref="Count"/> values.
+    /// </summary>
+    public HuddleHyperparameters WithLeading(IReadOnlyList<ushort> values)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(values.Count, Count, nameof(values));
+        var merged = ToList().ToArray();
+        for (var index = 0; index < values.Count; index++)
+        {
+            merged[index] = values[index];
+        }
+        return new HuddleHyperparameters(merged[0], merged[1], merged[2], merged[3]);
+    }
 }

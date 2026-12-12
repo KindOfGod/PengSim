@@ -17,6 +17,19 @@ public static class PenguinKindExtensions
             or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle;
     }
 
+    /// <summary>
+    /// How many hyperparameters the kind reads, counted from the start of their fixed order: three for LegacyHuddle,
+    /// all four for the wellbeing kinds, and none otherwise.
+    /// </summary>
+    public static int HyperparameterCount(this PenguinKind kind)
+    {
+        if (kind.TracksWellbeing())
+        {
+            return HuddleHyperparameters.Count;
+        }
+        return kind.UsesHyperparameters() ? HuddleHyperparameters.Count - 1 : 0;
+    }
+
     /// <summary>The hyperparameters the factory and the parameter form start from for this kind.</summary>
     public static HuddleHyperparameters DefaultHyperparameters(this PenguinKind kind)
     {

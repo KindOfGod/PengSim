@@ -40,6 +40,24 @@ dotnet run --project src/PengSim.UI
 
 If input or output is redirected, the menu is skipped and the demo prints one plain-text overview and exits.
 
+## Command line
+
+`src/PengSim.CLI` runs one logged simulation without the terminal UI, for logging and tuning. `--log` and `--log-interval` are required. Then give either a parameter code or every parameter:
+
+```bash
+dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code>
+dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 \
+  --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
+  --kind denseedgehuddle --steps 10000 --wind-direction constant:180 --wind-speed constant:5 \
+  --temperature constant:-20
+
+# Hyperparameter search: keep one code and change only the values after the kind.
+dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code> \
+  --kind denseedgehuddle,12,3,41
+```
+
+Hyperparameters follow the kind, separated by commas, in the order neighbor weight, wind weight, sight range and forecast steps. Values you leave off keep the kind's defaults, or the code's values with `--code`. With `--code`, `--kind` must name the code's kind. The run prints its parameter code and writes `replay.txt`, `environment.<format>` and `penguins.<format>` to a new folder `logs/<format>/run_<time>/`. Run with `--help` for all options.
+
 ## Measure render times
 
 ```bash
@@ -72,6 +90,8 @@ The **main map** shows the area you are looking at. The **minimap** shows the wh
 
 - `src/PengSim.BL/` — simulation logic
 - `src/PengSim.UI/` — terminal visualization and demo
+- `src/PengSim.CLI/` — command line for logged runs
+- `src/PengSim.BL.Tests/`, `src/PengSim.CLI.Tests/` — tests
 - [AI design log](src/Doc/ai_doc.md) — change history and design decisions
 - [How rendering works](src/PengSim.UI/RENDERING.md) — short technical overview
 

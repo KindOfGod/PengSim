@@ -491,3 +491,7 @@ Movement and random draws are unchanged, so existing codes replay the same runs.
 
 The neighbor weight, wind weight, sight range and forecast steps were called X, Y, Z and H in comments, messages and the parameter form. They are fixed for a run, so they are now called hyperparameters, and code, messages and the form use their full names, matching the properties of the record, now named `HuddleHyperparameters`. `ISimulationParameters.Huddle` is now `Hyperparameters`. The form still takes the same four numbers in the same order, and the parameter code is unchanged. Earlier sections keep the letters as a historical record.
 
+## One log folder per run
+
+A log used to be a single file named after its start time. Every row repeated the step's weather for each penguin, and nothing in the file identified the run. Each run now writes to its own folder, `logs/<format>/run_<local time>/`, with three files. `replay.txt` holds the parameter code as `key: value` lines, followed by the kind, hyperparameters, seed, steps, log interval, map, population and distribution. The log interval is not part of the code. `environment.<format>` has one row per logged step with the step and weather. `penguins.<format>` has one row per penguin and logged step with the step, ID, position and state columns. Join the two on `step`. The engine encodes the run's code and passes it to the logger with the parameters, as a `RunDescription`. Both Parquet files write row groups of the same whole steps. The simulation and its random draws are unchanged.
+

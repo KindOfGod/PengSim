@@ -145,6 +145,24 @@ public sealed class HexMap : IHexMap
     }
 
     /// <inheritdoc />
+    public int GetCellsInRadius(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(cells.Length, CountCellsInRadius(radius));
+        var count = 0;
+        for (var distance = 1; distance <= radius; distance++)
+        {
+            count += GetRing(origin, (ushort)distance, cells[count..]);
+        }
+        return count;
+    }
+
+    /// <inheritdoc />
+    public long CountCellsInRadius(ushort radius)
+    {
+        return 3L * radius * (radius + 1);
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// Draws from the two narrowest of the q, r and r - q ranges and retries cells outside the hexagon.
     /// At least 75% of the draws hit the map in worst case.

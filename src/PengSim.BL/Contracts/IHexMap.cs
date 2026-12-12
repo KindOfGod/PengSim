@@ -64,6 +64,19 @@ public interface IHexMap
     /// and the buffer must have room for six times the radius. Returns the number of cells written.</summary>
     int GetRing(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells);
 
+    /// <summary>
+    /// Writes every on-map cell at a distance from 1 to <paramref name="radius"/> from the origin, ring by ring
+    /// and nearest first, each ring in the order of <see cref="GetRing"/>. The origin itself is left out. The
+    /// buffer must have room for <see cref="CountCellsInRadius"/> cells. Returns the number of cells written.
+    /// </summary>
+    int GetCellsInRadius(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells);
+
+    /// <summary>
+    /// Returns how many cells lie at a distance from 1 to <paramref name="radius"/> from a cell when the map's edge
+    /// cuts none of them off, which is 3 · radius · (radius + 1).
+    /// </summary>
+    long CountCellsInRadius(ushort radius);
+
     /// <summary>Returns a uniformly random cell on the map, drawn from <paramref name="random"/>.</summary>
     PenguinPosition GetRandomPosition(Random random);
 }

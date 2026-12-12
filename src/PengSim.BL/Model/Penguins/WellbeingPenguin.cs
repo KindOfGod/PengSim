@@ -1,3 +1,4 @@
+using System.Buffers;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
 
@@ -11,6 +12,9 @@ namespace PengSim.BL.Model.Penguins;
 internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperparameters) : Penguin(id), IWellbeingPenguin
 {
     private const int DensityRadius = 3;
+
+    /// <summary>The most cells a visible-bird buffer may hold on the stack, 4 KB, before it is rented instead.</summary>
+    private const int MaxStackCells = 1024;
     private static readonly IReadOnlyList<string> Columns =
         Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
@@ -129,31 +133,23 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
     /// </summary>
     private protected Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
     {
-        var (map, positions, current, occupied, weather, _, _, _, _) = context;
-        var targets = new Dictionary<PenguinPosition, int>();
-        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
-        foreach (var member in positions)
+        var capacity = VisibleBirdCapacity(context);
+        if (capacity <= MaxStackCells)
         {
-            if (member == current || map.Distance(current, member) > hyperparameters.SightRange)
-            {
-                continue;
-            }
-
-            var count = map.GetNeighbors(member, neighbors);
-            if (!includeLoneBirds && !HasVisibleNeighbor(context, neighbors[..count]))
-            {
-                continue;
-            }
-
-            foreach (var cell in neighbors[..count])
-            {
-                if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && map.Distance(current, cell) <= hyperparameters.SightRange)
-                {
-                    targets.Add(cell, FieldScore(map, cell, current, occupied, weather, ScoresTargetsFromTarget));
-                }
-            }
+            Span<PenguinPosition> buffer = stackalloc PenguinPosition[capacity];
+            return CollectGroupEdgeTargets(context, buffer[..CollectVisibleBirds(context, buffer)], includeLoneBirds);
         }
-        return targets;
+
+        var rented = ArrayPool<PenguinPosition>.Shared.Rent(capacity);
+        try
+        {
+            var span = rented.AsSpan();
+            return CollectGroupEdgeTargets(context, span[..CollectVisibleBirds(context, span)], includeLoneBirds);
+        }
+        finally
+        {
+            ArrayPool<PenguinPosition>.Shared.Return(rented);
+        }
     }
 
     /// <summary>Returns the first step of a free path of at most sight-range steps to <paramref name="target"/>, or null.</summary>
@@ -356,6 +352,74 @@ internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperp
         for (var index = 0; index < count; index++)
         {
             choices[index] = freeNeighbors[sustaining[index].Index];
+        }
+        return count;
+    }
+
+    /// <summary>Scores the free cells within sight next to <paramref name="visibleBirds"/>, the other birds within sight.</summary>
+    private Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context,
+        ReadOnlySpan<PenguinPosition> visibleBirds, bool includeLoneBirds)
+    {
+        var (map, _, current, occupied, weather, _, _, _, _) = context;
+        var targets = new Dictionary<PenguinPosition, int>();
+        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
+        foreach (var member in visibleBirds)
+        {
+            var count = map.GetNeighbors(member, neighbors);
+            if (!includeLoneBirds && !HasVisibleNeighbor(context, neighbors[..count]))
+            {
+                continue;
+            }
+
+            foreach (var cell in neighbors[..count])
+            {
+                if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && map.Distance(current, cell) <= hyperparameters.SightRange)
+                {
+                    targets.Add(cell, FieldScore(map, cell, current, occupied, weather, ScoresTargetsFromTarget));
+                }
+            }
+        }
+        return targets;
+    }
+
+    /// <summary>
+    /// How large a buffer <see cref="CollectVisibleBirds"/> needs: the cells within sight, or the population if that is
+    /// smaller.
+    /// </summary>
+    private int VisibleBirdCapacity(ShelterContext context)
+    {
+        return (int)Math.Min(context.Map.CountCellsInRadius(hyperparameters.SightRange), context.Positions.Count);
+    }
+
+    /// <summary>
+    /// Writes the other birds within sight into <paramref name="buffer"/> and returns their count. It walks the cells
+    /// within sight when there are fewer of them than birds, and all birds otherwise, so the cost does not grow with
+    /// the population. The order differs between the two ways, but callers do not depend on it.
+    /// </summary>
+    private int CollectVisibleBirds(ShelterContext context, Span<PenguinPosition> buffer)
+    {
+        var (map, positions, current, occupied, _, _, _, _, _) = context;
+        var sight = hyperparameters.SightRange;
+        var count = 0;
+        if (map.CountCellsInRadius(sight) < positions.Count)
+        {
+            var cellCount = map.GetCellsInRadius(current, sight, buffer);
+            foreach (var cell in buffer[..cellCount])
+            {
+                if (occupied.Contains(cell))
+                {
+                    buffer[count++] = cell;
+                }
+            }
+            return count;
+        }
+
+        foreach (var member in positions)
+        {
+            if (member != current && map.Distance(current, member) <= sight)
+            {
+                buffer[count++] = member;
+            }
         }
         return count;
     }

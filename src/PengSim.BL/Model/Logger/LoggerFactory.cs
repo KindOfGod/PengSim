@@ -6,13 +6,13 @@ namespace PengSim.BL.Model.Logger;
 public sealed class LoggerFactory : ISimulationLoggerFactory
 {
     /// <inheritdoc />
-    public ISimulationLogger Create(LoggingKind kind, IReadOnlyList<string> stateColumns)
+    public ISimulationLogger Create(LoggingKind kind, IReadOnlyList<string> stateColumns, RunDescription run)
     {
         return kind switch
         {
             LoggingKind.None => new NullSimulationLogger(),
-            LoggingKind.Csv => new CsvSimulationLogger(stateColumns),
-            LoggingKind.Parquet => new ParquetSimulationLogger(stateColumns),
+            LoggingKind.Csv => new CsvSimulationLogger(stateColumns, run),
+            LoggingKind.Parquet => new ParquetSimulationLogger(stateColumns, run),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown logging kind."),
         };
     }

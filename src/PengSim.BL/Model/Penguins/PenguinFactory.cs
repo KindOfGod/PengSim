@@ -6,15 +6,13 @@ namespace PengSim.BL.Model.Penguins;
 public sealed class PenguinFactory : IPenguinFactory
 {
     /// <inheritdoc />
-    public IPenguin Create(PenguinKind kind, ushort id, HuddleSettings? huddle = null)
+    public IPenguin Create(PenguinKind kind, ushort id, HuddleHyperparameters? hyperparameters = null)
     {
+        var resolved = hyperparameters ?? kind.DefaultHyperparameters();
         return kind switch
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),
-            PenguinKind.MinimalHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.Default),
-            PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.Default, kind),
-            PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle => new WellbeingPenguin(id, huddle ?? HuddleSettings.LeewardDefault, kind),
-            PenguinKind.LegacyHuddle => new MinimalHuddlePenguin(id, huddle ?? HuddleSettings.Default),
+            PenguinKind.Huddle => new HuddlePenguin(id, resolved),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown penguin kind.")
         };
     }

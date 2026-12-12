@@ -38,7 +38,7 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinKind PenguinKind { get; init; }
 
     /// <inheritdoc />
-    public HuddleSettings Huddle { get; init; } = HuddleSettings.Default;
+    public HuddleHyperparameters Hyperparameters { get; init; } = HuddleHyperparameters.Default;
 
     /// <inheritdoc />
     public ushort Seed { get; init; }
@@ -84,15 +84,11 @@ public sealed record SimulationParameters : ISimulationParameters
             throw new ArgumentOutOfRangeException(nameof(PenguinKind), PenguinKind, "Unknown penguin kind.");
         }
 
-        ArgumentOutOfRangeException.ThrowIfZero(Huddle.SightRange);
-        ArgumentOutOfRangeException.ThrowIfZero(Huddle.ForecastSteps);
-        if (PenguinKind == PenguinKind.LegacyHuddle && Huddle.ForecastSteps != HuddleSettings.Default.ForecastSteps)
+        ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.SightRange);
+        ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.ForecastSteps);
+        if (!PenguinKind.UsesHyperparameters() && Hyperparameters != HuddleHyperparameters.Default)
         {
-            throw new ArgumentException("Legacy codes only support X, Y and Z.", nameof(Huddle));
-        }
-        if (PenguinKind is not (PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle or PenguinKind.LegacyHuddle) && Huddle != HuddleSettings.Default)
-        {
-            throw new ArgumentException("Custom huddle settings require the MinimalHuddle kind.", nameof(Huddle));
+            throw new ArgumentException("Custom hyperparameters require a huddle kind.", nameof(Hyperparameters));
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);

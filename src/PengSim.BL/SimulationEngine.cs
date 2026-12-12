@@ -10,7 +10,8 @@ namespace PengSim.BL;
 /// Disposing the engine disposes the active run, so its state log is completely written. Autofac does this
 /// when the container that created the engine is disposed.
 /// </remarks>
-/// <param name="codec">Decodes the parameter codes passed to <see cref="CreateSimulation(string, LoggingKind, int)"/>.</param>
+/// <param name="codec">Decodes the parameter codes passed to <see cref="CreateSimulation(string, LoggingKind, int)"/>
+/// and encodes each run's code for its log.</param>
 /// <param name="penguinFactory">Creates the penguins of each new run.</param>
 /// <param name="distributionFactory">Creates the start distribution of each new run.</param>
 /// <param name="loggerFactory">Creates the logger of each new run.</param>
@@ -81,8 +82,8 @@ public sealed class SimulationEngine(
         var map = new HexMap(parameters.SideA, parameters.SideB, parameters.SideC);
         var random = new Random(parameters.Seed);
         var distribution = distributionFactory.Create(parameters.PenguinDistribution, map, random);
-        return new Simulation(
-            parameters, map, random, distribution, penguinFactory, loggerFactory, loggingKind, logInterval);
+        return new Simulation(parameters, map, random, distribution, penguinFactory, loggerFactory, loggingKind,
+            logInterval, codec.Encode(parameters));
     }
 
     /// <summary>

@@ -6,10 +6,12 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Model.Logger;
 
 /// <summary>
-/// Base for loggers that write a file on a background task. <see cref="Log"/> copies the penguins' state on the
-/// simulation thread and passes it through a bounded channel; derived classes only write the entries in their
-/// file format. A derived constructor opens the file and may write its header. The background task starts with
-/// the first logged step or with <see cref="Dispose"/>, so it never runs before the derived constructor finished.
+/// Base for loggers that write a run folder on a background task. The constructor creates
+/// <c>run_&lt;local time&gt;</c> with a <c>replay.txt</c> describing the run. Derived classes open
+/// <see cref="EnvironmentFileName"/> and <see cref="PenguinsFileName"/> in it and write the entries in their file
+/// format. <see cref="Log"/> copies the penguins' state on the simulation thread and passes it through a bounded
+/// channel. The background task starts with the first logged step or with <see cref="Dispose"/>, so it never runs
+/// before the derived constructor finished.
 /// </summary>
 internal abstract class ChannelSimulationLogger : ISimulationLogger
 {
@@ -34,12 +36,24 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
     /// <summary>The column of the penguin's diagonal coordinate Q.</summary>
     protected const string DiagonalColumn = "peng_pos_q";
 
+    /// <summary>The name of the file with one row per logged step, without its extension.</summary>
+    protected const string EnvironmentFileName = "environment";
+
+    /// <summary>The name of the file with one row per penguin and logged step, without its extension.</summary>
+    protected const string PenguinsFileName = "penguins";
+
+    /// <summary>The name of the file that describes the run and holds its parameter code.</summary>
+    private const string ReplayFileName = "replay.txt";
+
     /// <summary>How many steps can wait for the writer before <see cref="Log"/> blocks the simulation.</summary>
     private const int ChannelCapacity = 64;
 
-    /// <summary>The columns every log row starts with, in this order, before the penguins' state columns.</summary>
-    protected static readonly IReadOnlyList<string> BaseColumns =
-        [StepColumn, WindSpeedColumn, WindDirectionColumn, TemperatureColumn, IdColumn, RowColumn, DiagonalColumn];
+    /// <summary>The columns of the environment file, in this order.</summary>
+    protected static readonly IReadOnlyList<string> EnvironmentColumns =
+        [StepColumn, WindSpeedColumn, WindDirectionColumn, TemperatureColumn];
+
+    /// <summary>The columns every penguin row starts with, in this order, before the penguins' state columns.</summary>
+    protected static readonly IReadOnlyList<string> PenguinBaseColumns = [StepColumn, IdColumn, RowColumn, DiagonalColumn];
 
     /// <summary>Passes the logged steps from the simulation thread to the background writer.</summary>
     private readonly Channel<LogEntry> _channel = Channel.CreateBounded<LogEntry>(
@@ -56,13 +70,22 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
     /// <summary>Whether <see cref="Dispose"/> was called.</summary>
     private bool _disposed;
 
-    /// <summary>Gets the penguins' state columns, which follow <see cref="BaseColumns"/> in every row.</summary>
+    /// <summary>Gets the penguins' state columns, which follow <see cref="PenguinBaseColumns"/> in every penguin row.</summary>
     protected IReadOnlyList<string> StateColumns { get; }
 
-    /// <summary>Creates a logger whose rows end with <paramref name="stateColumns"/>.</summary>
-    protected ChannelSimulationLogger(IReadOnlyList<string> stateColumns)
+    /// <summary>Gets the run folder the derived class writes its files to.</summary>
+    protected string RunDirectory { get; }
+
+    /// <summary>
+    /// Creates a new run folder in <paramref name="logDirectory"/>, writes <paramref name="run"/> to its
+    /// <c>replay.txt</c>, and ends every penguin row with <paramref name="stateColumns"/>. Throws an
+    /// <see cref="IOException"/> when the folder exists.
+    /// </summary>
+    protected ChannelSimulationLogger(IReadOnlyList<string> stateColumns, RunDescription run, string logDirectory)
     {
         StateColumns = stateColumns;
+        RunDirectory = CreateRunDirectory(logDirectory);
+        File.WriteAllLines(Path.Combine(RunDirectory, ReplayFileName), run.ToLines());
     }
 
     /// <inheritdoc />
@@ -104,15 +127,27 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
     /// <summary>Closes the file. Runs last on the background task, also after an error.</summary>
     protected abstract ValueTask CloseAsync();
 
-    /// <summary>
-    /// Creates <paramref name="directory"/> if needed and opens a new file named after the current local time,
-    /// such as <c>run_2026-12-02_14-30-15-123.csv</c>. Throws an <see cref="IOException"/> when the file exists.
-    /// </summary>
-    protected static FileStream CreateLogFile(string directory, string extension)
+    /// <summary>Opens the new file <paramref name="name"/>.<paramref name="extension"/> in the run folder.</summary>
+    protected FileStream CreateLogFile(string name, string extension)
     {
-        Directory.CreateDirectory(directory);
-        var fileName = $"run_{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fff}.{extension}";
-        return new FileStream(Path.Combine(directory, fileName), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        var path = Path.Combine(RunDirectory, $"{name}.{extension}");
+        return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+    }
+
+    /// <summary>
+    /// Creates a folder in <paramref name="logDirectory"/> named after the current local time, such as
+    /// <c>run_2026-12-02_14-30-15-123</c>, and returns its path. Throws an <see cref="IOException"/> when it exists.
+    /// </summary>
+    private static string CreateRunDirectory(string logDirectory)
+    {
+        var path = Path.Combine(logDirectory, $"run_{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fff}");
+        if (Directory.Exists(path))
+        {
+            throw new IOException($"The log folder {path} already exists.");
+        }
+
+        Directory.CreateDirectory(path);
+        return path;
     }
 
     /// <summary>Starts the background writer unless it is already running, and returns its task.</summary>

@@ -34,7 +34,7 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<SimulationParameters> Parameters =>
     [
         ValidParameters,
-        ValidParameters with { PenguinKind = PenguinKind.MinimalHuddle, Huddle = new HuddleSettings(0, 17, 8, 7) },
+        ValidParameters with { PenguinKind = PenguinKind.Huddle, Hyperparameters = new HuddleHyperparameters(0, 17, 8, 7) },
         new SimulationParameters
         {
             SideA = 125,
@@ -196,6 +196,59 @@ public sealed class SimulationParametersCodecTests
         var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, "FF");
 
         Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
+    }
+
+    [Theory]
+    [InlineData(PenguinKind.CenterApproaching, false, "0")]
+    [InlineData(PenguinKind.Huddle, false, "1z2z1zFz4")]
+    [InlineData(PenguinKind.Huddle, true, "1zCz3z29z4")]
+    public void Encode_writes_the_kind_and_all_of_its_hyperparameters_into_one_segment(PenguinKind kind, bool custom,
+        string expected)
+    {
+        var hyperparameters = custom ? new HuddleHyperparameters(12, 3, 41, 4) : kind.DefaultHyperparameters();
+        var code = _codec.Encode(ValidParameters with { PenguinKind = kind, Hyperparameters = hyperparameters });
+
+        Assert.Equal(expected, code.Split(Delimiter)[PenguinKindSegment]);
+        Assert.Equal(11, code.Split(Delimiter).Length);
+    }
+
+    [Theory]
+    [InlineData("1", 2, 1, 15, 4)]
+    [InlineData("1z5", 5, 1, 15, 4)]
+    [InlineData("1z5z0zC", 5, 0, 12, 4)]
+    [InlineData("1z0z2", 0, 2, 15, 4)]
+    [InlineData("1z1z1z1z2", 1, 1, 1, 2)]
+    public void Decode_takes_the_kind_defaults_for_missing_trailing_hyperparameters(
+        string segment, int neighbor, int wind, int sight, int forecast)
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, segment);
+
+        var expected = new HuddleHyperparameters((ushort)neighbor, (ushort)wind, (ushort)sight, (ushort)forecast);
+        Assert.Equal(expected, _codec.Decode(code).Hyperparameters);
+    }
+
+    [Theory]
+    [InlineData("0z1")]
+    [InlineData("1z1z1z1z1z1")]
+    [InlineData("1z1z1z0")]
+    [InlineData("1z1z1z1z0")]
+    [InlineData("2")]
+    [InlineData("B")]
+    public void Decode_rejects_hyperparameters_the_kind_does_not_take_or_accept(string segment)
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, segment);
+
+        Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
+    }
+
+    [Theory]
+    [InlineData("1z")]
+    [InlineData("1zG")]
+    public void Decode_rejects_a_hyperparameter_that_is_not_hex(string segment)
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, segment);
+
+        Assert.Throws<FormatException>(() => _codec.Decode(code));
     }
 
     [Theory]

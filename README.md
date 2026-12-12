@@ -12,15 +12,20 @@ Press **Enter** to calculate all steps at once, or **P** to calculate them one a
 
 Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement.
 
-### Try the minimal huddle rule
+### Try the huddle rule
 
-Choose **[3] Demo simulation** or select **11 DenseEdgeHuddle** under **[1] Simulation from parameters**. Enter X (neighbor weight), Y (wind weight), Z (sight in hexes), and H (forecast steps), or press Enter for **2 1 15 4** for DenseEdgeHuddle. Each parameter is a whole number up to 65535. Both weights can be zero. Z and H start at one.
+There are two penguin kinds: **0 CenterApproaching**, the demo rule that steps toward the map center, and **1 Huddle**, the wellbeing rule. Choose **[3] Demo simulation** or select **1 Huddle** under **[1] Simulation from parameters**. Then enter the four hyperparameters separated by spaces: neighbor weight, wind weight, sight range (in hexes) and forecast steps. Press Enter to keep **2 1 15 4**. Each one is a whole number up to 65535. Both weights can be zero. Sight range and forecast steps start at one.
 
-A bird starts with wellbeing zero. After each move it adds the signed score of its actual field. A filled ring position at distance d contributes +X/d and a missing one −X/d. In wind the upwind position also contributes +Y/d or −Y/d. The first five rings within sight count. An exposed edge gives the same penalty as empty ground. Wind speed above zero activates the wind term.
+A bird starts with wellbeing zero. After each move it adds the signed score of its actual field. A filled ring position at distance d contributes +neighbor weight/d and a missing one −neighbor weight/d. In wind the upwind position also contributes ±wind weight/d. The first five rings within sight count. An exposed edge gives the same penalty as empty ground. Wind speed above zero activates the wind term.
 
-Each bird first checks staying and then its free neighbors. A local field qualifies if the forecast W + H × F is strictly positive. It stays if possible, otherwise it takes the highest-scoring qualifying neighbor. If none qualifies it searches for free fields adjacent to a visible group of at least two neighboring other birds. It considers paths of up to Z steps, preferring the nearest qualifying group field and otherwise the nearest group field strictly better than its best local option. The first step may be colder. With no reachable improvement it explores a random free direction. An entirely blocked bird stays. CSV and Parquet state columns expose wellbeing, actual field score and the planned stage.
+Each bird first checks staying and then its free neighbors. A local field qualifies if wellbeing + forecast steps × field score is strictly positive. It stays if possible, otherwise it takes the highest-scoring qualifying neighbor. If none qualifies, it looks for shelter among the free cells within sight that border a visible bird:
 
-Use **[2] Simulation from code** with `AyAyAy50y0y3y2Ay64y0z2328y0z1F4y0zn7D0y2y1yAy4` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. This kind 3 baseline selects a fresh group destination each turn. To try the persistent target with 500 birds, use `18y18y18y1F4y0y4y2Ay64y0z2328y0z1F4y0zn7D0y2y1yAy4`. Kind 4 keeps a reachable group destination while it improves on the current cell and local shelter is insufficient. Kind 5 evaluates the same visible group-edge fields and keeps a promising destination. It picks the best field before considering the immediate free steps, then takes the step ending closest to its destination. Use the same code with penguin kind 5 for a direct comparison. Kind 6 evaluates visible group-edge fields afresh each turn. Try the 100-cell sides, a centered 50-cell-side starting area, 500 birds and 10,000 steps using `64y64y64y1F4y2y6y2Ay2710y0z2328y0z1F4y0zn7D0y2y1yAy4`. Kind 8 evaluates up to five shelter rings around each visible target and favors a distant position when its field score is higher. Use the same code with penguin kind 8. Kind 9 gives better group-edge fields a leeward bonus when the weighted shelter upwind exceeds the occupancy downwind. Try it with sight range 15 using `64y64y64y1F4y2y9y2Ay2710y0z2328y0z1F4y0zn7D0y2y1yFy4`. Kind 10 requires strictly positive predicted wellbeing at a visible target. Otherwise it takes a free downwind step along the same group edge, then falls back to a random step if needed. The 10,000-step example uses wind from the south and code `64y64y64y1F4y2yAy2Ay2710y0z4650y0z1F4y0zn7D0y2y1yFy4`. Kind 11 allows incremental gathering and requires at least eight birds within two hex steps before following the edge. For the new variant use the same south-wind code with kind B. Kind 2 replays the earlier three-parameter rule.
+- **Outside a crowd** (fewer than eight other birds within two hex steps) it gathers: cells next to any visible bird count, including single birds, and any cell that scores better than its own field is a target.
+- **In a crowd** only cells next to birds that touch another bird count, and only cells that keep its wellbeing positive are targets. Without one it takes the free step that moves furthest downwind while it stays next to the group.
+
+Candidate cells are scored from the cell itself. Targets that keep wellbeing positive rank first, then the score plus a leeward bonus, then the distance. The bird steps to the free neighbor closest to its target. With no target and no edge step it explores a random free direction. An entirely blocked bird stays. CSV and Parquet state columns expose wellbeing, actual field score and the planned stage.
+
+Use **[2] Simulation from code** with `AyAyAy50y0y1y2Ay64y0z2328y0z1F4y0zn7D0` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. For 500 birds on 100-cell sides with south wind over 10,000 steps, use `64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z1F4y0zn7D0`. Earlier versions had kinds 2 to 11. Kind 1 is the former kind 11, and codes for the other kinds no longer decode.
 
 ![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)
 
@@ -39,6 +44,34 @@ dotnet run --project src/PengSim.UI
 ```
 
 If input or output is redirected, the menu is skipped and the demo prints one plain-text overview and exits.
+
+## Command line
+
+`src/PengSim.CLI` runs one logged simulation without the terminal UI, for logging and tuning. `--log` and `--log-interval` are required. Then give either a parameter code or every parameter:
+
+```bash
+dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code>
+dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 \
+  --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
+  --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:5 \
+  --temperature constant:-20
+
+# Hyperparameter search: keep one code and change only the values after the kind.
+dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code> \
+  --kind huddle,12,3,41
+```
+
+Hyperparameters follow the kind, separated by commas, in the order neighbor weight, wind weight, sight range and forecast steps. Values you leave off keep the kind's defaults, or the code's values with `--code`. With `--code`, `--kind` must name the code's kind. The run prints its parameter code and writes `replay.txt`, `environment.<format>` and `penguins.<format>` to a new folder `logs/<format>/run_<time>/`. Run with `--help` for all options.
+
+## Edit a code
+
+`src/PengSim.Web` is a small local page for changing single parameters of a code:
+
+```bash
+dotnet run --project src/PengSim.Web
+```
+
+Open http://localhost:5080, paste a code, and click **Load**. Every parameter appears as a field. Any change is encoded right away, and the new code highlights the segments that changed. Changing the kind resets its hyperparameters to the new kind's defaults. `http://localhost:5080/?code=<code>` opens a code directly. Copy the new code into the UI or the CLI with `--code`.
 
 ## Measure render times
 
@@ -72,6 +105,9 @@ The **main map** shows the area you are looking at. The **minimap** shows the wh
 
 - `src/PengSim.BL/` — simulation logic
 - `src/PengSim.UI/` — terminal visualization and demo
+- `src/PengSim.CLI/` — command line for logged runs
+- `src/PengSim.Web/` — local page for editing parameter codes
+- `src/PengSim.BL.Tests/`, `src/PengSim.CLI.Tests/`, `src/PengSim.Web.Tests/` — tests
 - [AI design log](src/Doc/ai_doc.md) — change history and design decisions
 - [How rendering works](src/PengSim.UI/RENDERING.md) — short technical overview
 

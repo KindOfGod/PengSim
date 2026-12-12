@@ -69,7 +69,8 @@ internal sealed class Simulation : ISimulation
     /// <summary>
     /// Places penguins of the parameters' kind, created by <paramref name="penguinFactory"/>, on cells drawn from
     /// <paramref name="distribution"/>, as frame zero. Then creates the run's logger of
-    /// <paramref name="loggingKind"/> through <paramref name="loggerFactory"/> and logs frame zero as step 0.
+    /// <paramref name="loggingKind"/> through <paramref name="loggerFactory"/>, described by
+    /// <paramref name="parameterCode"/>, and logs frame zero as step 0.
     /// Later steps are logged when they are a multiple of <paramref name="logInterval"/> or the last step.
     /// Expects validated parameters, a map of their sides, a random source seeded from their seed that
     /// <paramref name="distribution"/> also draws from, and a <paramref name="logInterval"/> of at least 1.
@@ -82,7 +83,8 @@ internal sealed class Simulation : ISimulation
         IPenguinFactory penguinFactory,
         ISimulationLoggerFactory loggerFactory,
         LoggingKind loggingKind,
-        int logInterval)
+        int logInterval,
+        string parameterCode)
     {
         Parameters = parameters;
         _logInterval = logInterval;
@@ -100,7 +102,8 @@ internal sealed class Simulation : ISimulation
         _preparedPenguins = _penguins.Values.OfType<IPreparedPenguin>().OrderBy(penguin => penguin.Id).ToArray();
 
         _wellbeingPenguins = _preparedPenguins.OfType<IWellbeingPenguin>().ToArray();
-        _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
+        _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns,
+            new RunDescription(parameterCode, parameters, logInterval));
         LogIfDue(0, Weather.GetWeather(0), _frames[0].Positions);
     }
 
@@ -236,7 +239,7 @@ internal sealed class Simulation : ISimulation
             }
 
             var id = (ushort)(_penguins.Count + 1);
-            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id, Parameters.Huddle);
+            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id, Parameters.Hyperparameters);
             _penguins.Add(id, penguin);
             _initialPositions.Add(position);
             _moveOrder[id - 1] = id;

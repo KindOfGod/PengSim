@@ -4,7 +4,7 @@ namespace PengSim.BL.Model.Penguins;
 /// Kind 4. Like kind 3, but keeps its last target while it is still a reachable group-edge cell that beats the
 /// current field.
 /// </summary>
-internal sealed class PersistentHuddlePenguin(ushort id, HuddleSettings settings) : WellbeingPenguin(id, settings)
+internal sealed class PersistentHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : WellbeingPenguin(id, hyperparameters)
 {
     private protected override (PenguinPosition First, PenguinPosition Target)? FindShelterStep(
         ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)

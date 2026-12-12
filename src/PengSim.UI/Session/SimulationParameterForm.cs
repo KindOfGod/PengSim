@@ -56,14 +56,14 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
             return null;
         }
 
-        var huddle = HuddleSettings.Default;
+        var hyperparameters = HuddleHyperparameters.Default;
         if (penguinKind.TracksWellbeing())
         {
-            if (ReadHuddleSettings(screen, entered, penguinKind.DefaultHuddleSettings()) is not { } settings)
+            if (ReadHyperparameters(screen, entered, penguinKind.DefaultHyperparameters()) is not { } chosen)
             {
                 return null;
             }
-            huddle = settings;
+            hyperparameters = chosen;
         }
 
         if (AskCount(screen, entered, 7, "Steps to simulate", ISimulationParameters.MaxSimulatedSteps) is not { } steps
@@ -83,7 +83,7 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
             PenguinPopulation = population,
             PenguinDistribution = distribution,
             PenguinKind = penguinKind,
-            Huddle = huddle,
+            Hyperparameters = hyperparameters,
             Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = steps,
             WindDirection = windDirection,
@@ -93,26 +93,29 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
         return (parameters, loggingKind, logInterval);
     }
 
-    private static HuddleSettings? ReadHuddleSettings(ISessionScreen screen, List<string> entered, HuddleSettings defaults)
+    private static HuddleHyperparameters? ReadHyperparameters(ISessionScreen screen, List<string> entered, HuddleHyperparameters defaults)
     {
-        var label = $"X neighbors, Y wind, Z sight, H forecast [Enter: {defaults.NeighborWeight} {defaults.WindWeight} {defaults.SightRange} {defaults.ForecastSteps}]";
-        var settings = FormPrompt.AskParsed<HuddleSettings>(screen, FieldTitle(6), entered, label, input => input.Length == 0 ? defaults : ParseHuddleSettings(input),
-            "Enter X Y Z H. Weights may be zero. Z and H must be positive. Maximum 65535 each.");
-        if (settings is { } value)
+        var label = "Neighbor weight, wind weight, sight range, forecast steps " +
+            $"[Enter: {defaults.NeighborWeight} {defaults.WindWeight} {defaults.SightRange} {defaults.ForecastSteps}]";
+        var hyperparameters = FormPrompt.AskParsed<HuddleHyperparameters>(screen, FieldTitle(6), entered, label, input => input.Length == 0 ? defaults : ParseHyperparameters(input),
+            "Enter four whole numbers separated by spaces. The weights may be zero; sight range and forecast steps must be positive. Maximum 65535 each.");
+        if (hyperparameters is { } value)
         {
-            entered.Add($"Huddle weights X={value.NeighborWeight}, Y={value.WindWeight}, Z={value.SightRange}, H={value.ForecastSteps}");
+            entered.Add($"Hyperparameters: neighbor weight {value.NeighborWeight}, wind weight {value.WindWeight}, " +
+                $"sight range {value.SightRange}, forecast steps {value.ForecastSteps}");
         }
-        return settings;
+        return hyperparameters;
     }
 
-    private static HuddleSettings? ParseHuddleSettings(string input)
+    private static HuddleHyperparameters? ParseHyperparameters(string input)
     {
         var fields = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (fields.Length == 4 && ushort.TryParse(fields[0], out var x) &&
-            ushort.TryParse(fields[1], out var y) && ushort.TryParse(fields[2], out var z) && z > 0 &&
-            ushort.TryParse(fields[3], out var h) && h > 0)
+        if (fields.Length == 4 && ushort.TryParse(fields[0], out var neighborWeight) &&
+            ushort.TryParse(fields[1], out var windWeight) &&
+            ushort.TryParse(fields[2], out var sightRange) && sightRange > 0 &&
+            ushort.TryParse(fields[3], out var forecastSteps) && forecastSteps > 0)
         {
-            return new HuddleSettings(x, y, z, h);
+            return new HuddleHyperparameters(neighborWeight, windWeight, sightRange, forecastSteps);
         }
         return null;
     }

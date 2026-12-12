@@ -5,7 +5,7 @@ namespace PengSim.BL.Model.Penguins;
 /// follow edges and accepts any better target, including cells next to a single bird. Targets that sustain wellbeing
 /// always rank first.
 /// </summary>
-internal sealed class DenseEdgeHuddlePenguin(ushort id, HuddleSettings settings) : WellbeingPenguin(id, settings)
+internal sealed class DenseEdgeHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : WellbeingPenguin(id, hyperparameters)
 {
     private const int CrowdRadius = 2;
     private const int MinimumCrowd = 8;

@@ -26,7 +26,7 @@ internal static class DemoPreset
         PenguinPopulation = PenguinCount,
         PenguinDistribution = PenguinDistribution.CenteredUniform,
         PenguinKind = PenguinKind.DenseEdgeHuddle,
-        Huddle = HuddleSettings.LeewardDefault,
+        Hyperparameters = HuddleHyperparameters.LeewardDefault,
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,
         WindDirection = new ConstantFunction(18000),

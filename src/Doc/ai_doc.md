@@ -487,3 +487,7 @@ Kinds 3 to 11 used to share one `WellbeingPenguin` class that switched on its ki
 
 Movement and random draws are unchanged, so existing codes replay the same runs. Every kind now stores its last shelter target, but only kinds 4 and 5 read it, as before. The logged `planning_stage` now has one meaning for all kinds (`PlanningStage`): 1 local, 2 shelter, 3 edge following, 4 exploring. Kinds 3 to 9 used to log exploring as 3.
 
+## Named hyperparameters
+
+The neighbor weight, wind weight, sight range and forecast steps were called X, Y, Z and H in comments, messages and the parameter form. They are fixed for a run, so they are now called hyperparameters, and code, messages and the form use their full names, matching the properties of the record, now named `HuddleHyperparameters`. `ISimulationParameters.Huddle` is now `Hyperparameters`. The form still takes the same four numbers in the same order, and the parameter code is unchanged. Earlier sections keep the letters as a historical record.
+

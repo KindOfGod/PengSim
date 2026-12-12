@@ -4,7 +4,7 @@ namespace PengSim.BL.Model.Penguins;
 /// Kind 5. Picks the highest-scoring group-edge cell that beats the current field and steps straight toward it.
 /// Keeps that target while it still beats the current field.
 /// </summary>
-internal sealed class DirectHuddlePenguin(ushort id, HuddleSettings settings) : WellbeingPenguin(id, settings)
+internal sealed class DirectHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : WellbeingPenguin(id, hyperparameters)
 {
     private protected override (PenguinPosition First, PenguinPosition Target)? FindShelterStep(
         ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)

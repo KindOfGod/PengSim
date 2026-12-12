@@ -4,7 +4,7 @@ namespace PengSim.BL.Model.Penguins;
 /// Kind 8. Like kind 6, but scores each target from the target itself, so birds beyond sight of the current cell
 /// count toward its shelter.
 /// </summary>
-internal sealed class ShelterHuddlePenguin(ushort id, HuddleSettings settings) : WellbeingPenguin(id, settings)
+internal sealed class ShelterHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : WellbeingPenguin(id, hyperparameters)
 {
     private protected override bool ScoresTargetsFromTarget => true;
 

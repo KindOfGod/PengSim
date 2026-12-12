@@ -236,7 +236,7 @@ internal sealed class Simulation : ISimulation
             }
 
             var id = (ushort)(_penguins.Count + 1);
-            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id, Parameters.Huddle);
+            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id, Parameters.Hyperparameters);
             _penguins.Add(id, penguin);
             _initialPositions.Add(position);
             _moveOrder[id - 1] = id;

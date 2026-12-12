@@ -6,22 +6,22 @@ namespace PengSim.BL.Model.Penguins;
 public sealed class PenguinFactory : IPenguinFactory
 {
     /// <inheritdoc />
-    public IPenguin Create(PenguinKind kind, ushort id, HuddleSettings? huddle = null)
+    public IPenguin Create(PenguinKind kind, ushort id, HuddleHyperparameters? hyperparameters = null)
     {
-        var settings = huddle ?? kind.DefaultHuddleSettings();
+        var resolved = hyperparameters ?? kind.DefaultHyperparameters();
         return kind switch
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),
-            PenguinKind.LegacyHuddle => new LegacyHuddlePenguin(id, settings),
-            PenguinKind.MinimalHuddle => new MinimalHuddlePenguin(id, settings),
-            PenguinKind.PersistentHuddle => new PersistentHuddlePenguin(id, settings),
-            PenguinKind.DirectHuddle => new DirectHuddlePenguin(id, settings),
-            PenguinKind.ReevaluatingHuddle => new ReevaluatingHuddlePenguin(id, settings),
-            PenguinKind.DensityHuddle => new DensityHuddlePenguin(id, settings),
-            PenguinKind.ShelterHuddle => new ShelterHuddlePenguin(id, settings),
-            PenguinKind.LeewardHuddle => new LeewardHuddlePenguin(id, settings),
-            PenguinKind.WindFollowingHuddle => new WindFollowingHuddlePenguin(id, settings),
-            PenguinKind.DenseEdgeHuddle => new DenseEdgeHuddlePenguin(id, settings),
+            PenguinKind.LegacyHuddle => new LegacyHuddlePenguin(id, resolved),
+            PenguinKind.MinimalHuddle => new MinimalHuddlePenguin(id, resolved),
+            PenguinKind.PersistentHuddle => new PersistentHuddlePenguin(id, resolved),
+            PenguinKind.DirectHuddle => new DirectHuddlePenguin(id, resolved),
+            PenguinKind.ReevaluatingHuddle => new ReevaluatingHuddlePenguin(id, resolved),
+            PenguinKind.DensityHuddle => new DensityHuddlePenguin(id, resolved),
+            PenguinKind.ShelterHuddle => new ShelterHuddlePenguin(id, resolved),
+            PenguinKind.LeewardHuddle => new LeewardHuddlePenguin(id, resolved),
+            PenguinKind.WindFollowingHuddle => new WindFollowingHuddlePenguin(id, resolved),
+            PenguinKind.DenseEdgeHuddle => new DenseEdgeHuddlePenguin(id, resolved),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown penguin kind.")
         };
     }

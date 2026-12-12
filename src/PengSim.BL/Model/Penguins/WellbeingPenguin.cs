@@ -8,7 +8,7 @@ namespace PengSim.BL.Model.Penguins;
 /// Otherwise it takes the derived kind's shelter step, then its group-edge step, and finally explores a free
 /// neighbor in its seeded direction order.
 /// </summary>
-internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : Penguin(id), IWellbeingPenguin
+internal abstract class WellbeingPenguin(ushort id, HuddleHyperparameters hyperparameters) : Penguin(id), IWellbeingPenguin
 {
     private const int DensityRadius = 3;
     private static readonly IReadOnlyList<string> Columns =
@@ -120,7 +120,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
     /// <summary>Whether staying on a field with this score for the forecast horizon keeps wellbeing positive.</summary>
     private protected bool SustainsWellbeing(int score)
     {
-        return _wellbeing + (long)settings.ForecastSteps * score > 0;
+        return _wellbeing + (long)hyperparameters.ForecastSteps * score > 0;
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
         Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
         foreach (var member in positions)
         {
-            if (member == current || map.Distance(current, member) > settings.SightRange)
+            if (member == current || map.Distance(current, member) > hyperparameters.SightRange)
             {
                 continue;
             }
@@ -147,7 +147,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
 
             foreach (var cell in neighbors[..count])
             {
-                if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && map.Distance(current, cell) <= settings.SightRange)
+                if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && map.Distance(current, cell) <= hyperparameters.SightRange)
                 {
                     targets.Add(cell, FieldScore(map, cell, current, occupied, weather, ScoresTargetsFromTarget));
                 }
@@ -156,7 +156,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
         return targets;
     }
 
-    /// <summary>Returns the first step of a free path of at most Z steps to <paramref name="target"/>, or null.</summary>
+    /// <summary>Returns the first step of a free path of at most sight-range steps to <paramref name="target"/>, or null.</summary>
     private protected (PenguinPosition First, PenguinPosition Target)? FindPathToTarget(ShelterContext context,
         ReadOnlySpan<PenguinPosition> freeNeighbors, Dictionary<PenguinPosition, int> targets, PenguinPosition target)
     {
@@ -230,13 +230,13 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
     }
 
     /// <summary>
-    /// Returns Y times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
+    /// Returns the wind weight times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
     /// the weighted rings within sight. Without wind or wind weight it is zero.
     /// </summary>
     private protected int LeewardBonus(ShelterContext context, PenguinPosition target)
     {
         var (map, _, observer, occupied, weather, _, _, _, _) = context;
-        if (weather.WindSpeedMetersPerSecond <= 0 || settings.WindWeight == 0)
+        if (weather.WindSpeedMetersPerSecond <= 0 || hyperparameters.WindWeight == 0)
         {
             return 0;
         }
@@ -244,7 +244,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
         var upwindDirection = weather.UpwindDirection;
         var downwindDirection = (upwindDirection + 3) % 6;
         var balance = 0;
-        for (ushort distance = 1; distance <= Math.Min(HuddleScoring.Rings, (int)settings.SightRange); distance++)
+        for (ushort distance = 1; distance <= Math.Min(HuddleScoring.Rings, (int)hyperparameters.SightRange); distance++)
         {
             var upwind = map.GetCellInDirection(target, upwindDirection, distance);
             var downwind = map.GetCellInDirection(target, downwindDirection, distance);
@@ -257,7 +257,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
                 balance -= HuddleScoring.Scale / distance;
             }
         }
-        return Math.Max(0, balance) * settings.WindWeight;
+        return Math.Max(0, balance) * hyperparameters.WindWeight;
     }
 
     /// <summary>Counts the other birds within <paramref name="maximumRadius"/> of <paramref name="cell"/> that the bird can see.</summary>
@@ -266,13 +266,13 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
         var (map, _, observer, occupied, _, _, _, _, _) = context;
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * DensityRadius];
         var nearby = 0;
-        var radius = Math.Min(maximumRadius, (int)settings.SightRange);
+        var radius = Math.Min(maximumRadius, (int)hyperparameters.SightRange);
         for (ushort distance = 1; distance <= radius; distance++)
         {
             var count = map.GetRing(cell, distance, ring);
             foreach (var neighbor in ring[..count])
             {
-                if (neighbor != observer && occupied.Contains(neighbor) && map.Distance(observer, neighbor) <= settings.SightRange)
+                if (neighbor != observer && occupied.Contains(neighbor) && map.Distance(observer, neighbor) <= hyperparameters.SightRange)
                 {
                     nearby++;
                 }
@@ -363,7 +363,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
     private bool HasExposureContrast(Weather weather)
     {
         // Without a weight that applies, every field has the same exposure.
-        return settings.NeighborWeight != 0 || (settings.WindWeight != 0 && weather.WindSpeedMetersPerSecond != 0);
+        return hyperparameters.NeighborWeight != 0 || (hyperparameters.WindWeight != 0 && weather.WindSpeedMetersPerSecond != 0);
     }
 
     private bool HasVisibleNeighbor(ShelterContext context, ReadOnlySpan<PenguinPosition> neighbors)
@@ -371,7 +371,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
         foreach (var neighbor in neighbors)
         {
             if (neighbor != context.Current && context.Occupied.Contains(neighbor) &&
-                context.Map.Distance(context.Current, neighbor) <= settings.SightRange)
+                context.Map.Distance(context.Current, neighbor) <= hyperparameters.SightRange)
             {
                 return true;
             }
@@ -408,7 +408,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
                     return (path.First, path.Cell);
                 }
             }
-            if (path.Distance >= settings.SightRange)
+            if (path.Distance >= hyperparameters.SightRange)
             {
                 continue;
             }
@@ -427,8 +427,8 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
     }
 
     /// <summary>
-    /// Scores a cell over the weighted rings within sight: +X/d for an occupied slot and −X/d for an empty or
-    /// off-map one, plus ±Y/d for the upwind slot in wind. Without <paramref name="fromTarget"/> only birds within
+    /// Scores a cell over the weighted rings within sight: +w/d for an occupied slot and −w/d for an empty or
+    /// off-map one, with w the neighbor weight, plus ± wind weight/d for the upwind slot in wind. Without <paramref name="fromTarget"/> only birds within
     /// sight of <paramref name="observer"/> count.
     /// </summary>
     private int FieldScore(IHexMap map, PenguinPosition cell, PenguinPosition observer,
@@ -437,7 +437,7 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
         var score = EmptyScore(weather);
         var windy = weather.WindSpeedMetersPerSecond > 0;
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * HuddleScoring.Rings];
-        for (ushort distance = 1; distance <= Math.Min((int)settings.SightRange, HuddleScoring.Rings); distance++)
+        for (ushort distance = 1; distance <= Math.Min((int)hyperparameters.SightRange, HuddleScoring.Rings); distance++)
         {
             var count = map.GetRing(cell, distance, ring);
             var upwind = windy ? map.GetCellInDirection(cell, weather.UpwindDirection, distance) : null;
@@ -445,12 +445,12 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
             foreach (var neighbor in ring[..count])
             {
                 if (neighbor != observer && occupied.Contains(neighbor) &&
-                    (fromTarget || map.Distance(observer, neighbor) <= settings.SightRange))
+                    (fromTarget || map.Distance(observer, neighbor) <= hyperparameters.SightRange))
                 {
-                    sum += 2 * settings.NeighborWeight;
+                    sum += 2 * hyperparameters.NeighborWeight;
                     if (neighbor == upwind)
                     {
-                        sum += 2 * settings.WindWeight;
+                        sum += 2 * hyperparameters.WindWeight;
                     }
                 }
             }
@@ -463,11 +463,11 @@ internal abstract class WellbeingPenguin(ushort id, HuddleSettings settings) : P
     private int EmptyScore(Weather weather)
     {
         var emptyScore = 0;
-        var depth = Math.Min((int)settings.SightRange, HuddleScoring.Rings);
+        var depth = Math.Min((int)hyperparameters.SightRange, HuddleScoring.Rings);
         var windy = weather.WindSpeedMetersPerSecond > 0;
         for (var distance = 1; distance <= depth; distance++)
         {
-            emptyScore -= (6 * distance * settings.NeighborWeight + (windy ? settings.WindWeight : 0)) *
+            emptyScore -= (6 * distance * hyperparameters.NeighborWeight + (windy ? hyperparameters.WindWeight : 0)) *
                 (HuddleScoring.Scale / distance);
         }
         return emptyScore;

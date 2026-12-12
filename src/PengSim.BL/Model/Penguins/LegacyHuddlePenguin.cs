@@ -4,7 +4,7 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>Prefers high-scoring local cells, then approaches a visible bird or explores.</summary>
-internal sealed class LegacyHuddlePenguin(ushort id, HuddleSettings settings) : Penguin(id), IPreparedPenguin
+internal sealed class LegacyHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : Penguin(id), IPreparedPenguin
 {
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
     private IReadOnlySet<PenguinPosition>? _occupied;
@@ -73,7 +73,7 @@ internal sealed class LegacyHuddlePenguin(ushort id, HuddleSettings settings) : 
         IReadOnlySet<PenguinPosition> occupied, Weather weather, Span<int> scores)
     {
         // A bird six steps from the current cell can be five steps from a prospective cell.
-        var radius = Math.Min((int)settings.SightRange, HuddleScoring.Rings + 1);
+        var radius = Math.Min((int)hyperparameters.SightRange, HuddleScoring.Rings + 1);
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * (HuddleScoring.Rings + 1)];
         for (ushort distance = 1; distance <= radius; distance++)
         {
@@ -99,11 +99,11 @@ internal sealed class LegacyHuddlePenguin(ushort id, HuddleSettings settings) : 
                 continue;
             }
 
-            var weight = (int)settings.NeighborWeight;
+            var weight = (int)hyperparameters.NeighborWeight;
             if (weather.WindSpeedMetersPerSecond > 0 &&
                 map.GetCellInDirection(cells[index], weather.UpwindDirection, (ushort)distance) == other)
             {
-                weight += settings.WindWeight;
+                weight += hyperparameters.WindWeight;
             }
             scores[index] += weight * (HuddleScoring.Scale / distance);
         }
@@ -113,7 +113,7 @@ internal sealed class LegacyHuddlePenguin(ushort id, HuddleSettings settings) : 
     {
         var current = cells[0];
         PenguinPosition? target = null;
-        var nearest = (int)settings.SightRange + 1;
+        var nearest = (int)hyperparameters.SightRange + 1;
         // ID order breaks ties between equally distant visible birds.
         foreach (var other in start.Positions)
         {

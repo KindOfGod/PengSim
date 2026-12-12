@@ -4,7 +4,7 @@ namespace PengSim.BL.Model.Penguins;
 /// Kind 7. Like kind 6, but ranks targets first by the number of visible birds within three steps, then by score.
 /// A target must beat the current cell on that ranking.
 /// </summary>
-internal sealed class DensityHuddlePenguin(ushort id, HuddleSettings settings) : WellbeingPenguin(id, settings)
+internal sealed class DensityHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : WellbeingPenguin(id, hyperparameters)
 {
     private protected override (PenguinPosition First, PenguinPosition Target)? FindShelterStep(
         ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)

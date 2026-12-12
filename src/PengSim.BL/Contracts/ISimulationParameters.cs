@@ -38,7 +38,7 @@ public interface ISimulationParameters
     PenguinKind PenguinKind { get; }
 
     /// <summary>Gets the neighbor and wind weights, sight range and wellbeing forecast horizon.</summary>
-    HuddleSettings Huddle { get; }
+    HuddleHyperparameters Hyperparameters { get; }
 
     /// <summary>Gets the seed for every random draw in a run, such as the initial placement and the move order in each step. The same seed gives the same run.</summary>
     ushort Seed { get; }

@@ -12,7 +12,8 @@ namespace PengSim.BL.Serialization;
 /// <remarks>
 /// The code starts with eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
 /// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
-/// LegacyHuddle appends X, Y and Z. MinimalHuddle appends X, Y, Z and H.
+/// LegacyHuddle appends the neighbor weight, wind weight and sight range. The wellbeing kinds also append the
+/// forecast steps.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
@@ -55,14 +56,14 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
-        if (parameters.PenguinKind.UsesHuddleSettings())
+        if (parameters.PenguinKind.UsesHyperparameters())
         {
-            var huddle = parameters.Huddle;
-            segments = [.. segments, IntegerToHex(huddle.NeighborWeight), IntegerToHex(huddle.WindWeight),
-                IntegerToHex(huddle.SightRange)];
+            var hyperparameters = parameters.Hyperparameters;
+            segments = [.. segments, IntegerToHex(hyperparameters.NeighborWeight), IntegerToHex(hyperparameters.WindWeight),
+                IntegerToHex(hyperparameters.SightRange)];
             if (parameters.PenguinKind.TracksWellbeing())
             {
-                segments = [.. segments, IntegerToHex(huddle.ForecastSteps)];
+                segments = [.. segments, IntegerToHex(hyperparameters.ForecastSteps)];
             }
         }
         return string.Join(SegmentDelimiter, segments);
@@ -84,9 +85,9 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
         }
 
         var kind = (PenguinKind)HexToInteger<ushort>(segments[5]);
-        var usesHuddle = kind.UsesHuddleSettings();
+        var usesHyperparameters = kind.UsesHyperparameters();
         var tracksWellbeing = kind.TracksWellbeing();
-        var expectedCount = CommonSegmentCount + (tracksWellbeing ? 4 : usesHuddle ? 3 : 0);
+        var expectedCount = CommonSegmentCount + (tracksWellbeing ? 4 : usesHyperparameters ? 3 : 0);
         if (segments.Length != expectedCount)
         {
             throw new ArgumentException($"Expected {expectedCount} segments for {kind}.", nameof(code));
@@ -100,11 +101,11 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
             PenguinKind = kind,
-            Huddle = usesHuddle
-                ? new HuddleSettings(HexToInteger<ushort>(segments[11]), HexToInteger<ushort>(segments[12]),
+            Hyperparameters = usesHyperparameters
+                ? new HuddleHyperparameters(HexToInteger<ushort>(segments[11]), HexToInteger<ushort>(segments[12]),
                     HexToInteger<ushort>(segments[13]),
-                    tracksWellbeing ? HexToInteger<ushort>(segments[14]) : HuddleSettings.Default.ForecastSteps)
-                : HuddleSettings.Default,
+                    tracksWellbeing ? HexToInteger<ushort>(segments[14]) : HuddleHyperparameters.Default.ForecastSteps)
+                : HuddleHyperparameters.Default,
             Seed = HexToInteger<ushort>(segments[6]),
             SimulatedSteps = HexToInteger<int>(segments[7]),
             WindDirection = DecodeEnvironmentFunction(segments[8]),

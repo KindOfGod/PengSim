@@ -4,7 +4,7 @@ namespace PengSim.BL.Model.Penguins;
 /// Kind 10. Like kind 9, but only accepts targets that sustain wellbeing. Without one it follows the group edge
 /// downwind.
 /// </summary>
-internal sealed class WindFollowingHuddlePenguin(ushort id, HuddleSettings settings) : WellbeingPenguin(id, settings)
+internal sealed class WindFollowingHuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : WellbeingPenguin(id, hyperparameters)
 {
     private protected override bool ScoresTargetsFromTarget => true;
 

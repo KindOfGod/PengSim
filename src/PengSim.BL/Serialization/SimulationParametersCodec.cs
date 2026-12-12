@@ -55,12 +55,12 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
 
-        if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle or PenguinKind.LegacyHuddle)
+        if (parameters.PenguinKind.UsesHuddleSettings())
         {
             var huddle = parameters.Huddle;
             segments = [.. segments, IntegerToHex(huddle.NeighborWeight), IntegerToHex(huddle.WindWeight),
                 IntegerToHex(huddle.SightRange)];
-            if (parameters.PenguinKind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle)
+            if (parameters.PenguinKind.TracksWellbeing())
             {
                 segments = [.. segments, IntegerToHex(huddle.ForecastSteps)];
             }
@@ -84,13 +84,9 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
         }
 
         var kind = (PenguinKind)HexToInteger<ushort>(segments[5]);
-        var minimal = kind is PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle;
-        var expectedCount = CommonSegmentCount + (kind switch
-        {
-            PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle => 4,
-            PenguinKind.LegacyHuddle => 3,
-            _ => 0
-        });
+        var usesHuddle = kind.UsesHuddleSettings();
+        var tracksWellbeing = kind.TracksWellbeing();
+        var expectedCount = CommonSegmentCount + (tracksWellbeing ? 4 : usesHuddle ? 3 : 0);
         if (segments.Length != expectedCount)
         {
             throw new ArgumentException($"Expected {expectedCount} segments for {kind}.", nameof(code));
@@ -104,10 +100,10 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
             PenguinKind = kind,
-            Huddle = minimal || kind == PenguinKind.LegacyHuddle
+            Huddle = usesHuddle
                 ? new HuddleSettings(HexToInteger<ushort>(segments[11]), HexToInteger<ushort>(segments[12]),
                     HexToInteger<ushort>(segments[13]),
-                    minimal ? HexToInteger<ushort>(segments[14]) : HuddleSettings.Default.ForecastSteps)
+                    tracksWellbeing ? HexToInteger<ushort>(segments[14]) : HuddleSettings.Default.ForecastSteps)
                 : HuddleSettings.Default,
             Seed = HexToInteger<ushort>(segments[6]),
             SimulatedSteps = HexToInteger<int>(segments[7]),

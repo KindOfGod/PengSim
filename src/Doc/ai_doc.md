@@ -480,3 +480,10 @@ Kind 10 requires strictly positive forecast wellbeing at a visible destination i
 ## Gathering before windward edge exploration
 
 Kind 11 keeps the local wellbeing rule and prioritizes positive recovery in stage two. A downwind edge step is available only with eight other birds within two hex steps and continued contact with a member of the same group. If no such step is possible, stage two also accepts strictly better fields with a still-negative forecast and can use a lone visible bird as a gathering point. These changes let sparse birds collect without requiring fully formed shelter in advance. The random fallback and seeded draw order are preserved. Kind 10 retains its original behavior.
+
+## One class per huddle kind
+
+Kinds 3 to 11 used to share one `WellbeingPenguin` class that switched on its kind in about ten places. Each kind is now its own class, for example `DenseEdgeHuddlePenguin` for kind 11, so a rule can be read in one file. The abstract `WellbeingPenguin` keeps what all of them share: wellbeing, field scores, local stay-or-step, and the order of stages. A kind overrides `FindShelterStep` and optionally `FindEdgeStep` and `ScoresTargetsFromTarget`. Shared building blocks, such as target collection, path search, target ranking, the leeward bonus and edge following, are protected helpers on the base class. The kind-2 class is now `LegacyHuddlePenguin`, and `MinimalHuddlePenguin` is kind 3. `PenguinKindExtensions` replaces the repeated lists of huddle kinds in the factory, codec, parameter validation and form. `HuddleScoring` holds the ring depth and fixed-point scale both scores use.
+
+Movement and random draws are unchanged, so existing codes replay the same runs. Every kind now stores its last shelter target, but only kinds 4 and 5 read it, as before. The logged `planning_stage` now has one meaning for all kinds (`PlanningStage`): 1 local, 2 shelter, 3 edge following, 4 exploring. Kinds 3 to 9 used to log exploring as 3.
+

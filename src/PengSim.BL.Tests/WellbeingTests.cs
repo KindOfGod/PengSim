@@ -14,7 +14,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Three_neighbors_can_still_leave_the_bird_cooling_in_wind()
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(2, 1, 1));
+        IWellbeingPenguin bird = Create(new HuddleSettings(2, 1, 1));
         var others = new HashSet<PenguinPosition> { Center, new(4, 5), new(5, 4), new(5, 6) };
         bird.Settle(_map, Center, others, EastWind);
         bird.Settle(_map, Center, others, EastWind);
@@ -30,11 +30,11 @@ public sealed class WellbeingTests
 
     [Theory]
     [InlineData(1, 1)]
-    [InlineData(2, 3)]
-    [InlineData(3, 3)]
+    [InlineData(2, 4)]
+    [InlineData(3, 4)]
     public void Bird_stays_only_while_its_current_field_forecasts_a_positive_balance(int horizon, int stage)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(1, 0, 1, (ushort)horizon));
+        IWellbeingPenguin bird = Create(new HuddleSettings(1, 0, 1, (ushort)horizon));
         var full = new PenguinPosition[6];
         _map.GetNeighbors(Center, full);
         for (var i = 0; i < 3; i++)
@@ -52,7 +52,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Safe_local_neighbor_precedes_group_search()
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(0, 1, 1));
+        IWellbeingPenguin bird = Create(new HuddleSettings(0, 1, 1));
         Assert.Equal(new PenguinPosition(5, 6), Plan(bird, [Center, new(6, 6)]));
         var state = new double[3];
         bird.WriteState(state);
@@ -62,17 +62,17 @@ public sealed class WellbeingTests
     [Fact]
     public void One_distant_bird_does_not_count_as_a_group()
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, HuddleSettings.Default);
+        IWellbeingPenguin bird = Create(HuddleSettings.Default);
         Plan(bird, [Center, new(11, 5)]);
         var state = new double[3];
         bird.WriteState(state);
-        Assert.Equal(3d, state[2]);
+        Assert.Equal(4d, state[2]);
     }
 
     [Fact]
     public void Sight_search_crosses_a_worse_cell_to_reach_better_shelter()
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(1, 0, 10));
+        IWellbeingPenguin bird = Create(new HuddleSettings(1, 0, 10));
         IHexMap line = new HexMap(16, 1, 1);
         PenguinPosition[] positions = [new(4, 0), new(3, 0), new(8, 0), new(9, 0), new(10, 0)];
         var destination = Plan(bird, positions, line);
@@ -87,7 +87,7 @@ public sealed class WellbeingTests
     [InlineData(false, 4)]
     public void Persistent_bird_keeps_eastern_group_when_a_closer_western_group_appears(bool keepTarget, ushort nextQ)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(1, 0, 10),
+        IWellbeingPenguin bird = Create(new HuddleSettings(1, 0, 10),
             keepTarget ? PenguinKind.PersistentHuddle : PenguinKind.MinimalHuddle);
         IHexMap line = new HexMap(16, 1, 1);
         Assert.Equal(new PenguinPosition(5, 0), Plan(bird, [new(4, 0), new(9, 0), new(10, 0)], line));
@@ -97,10 +97,10 @@ public sealed class WellbeingTests
 
     [Theory]
     [InlineData(PenguinKind.DirectHuddle, 2)]
-    [InlineData(PenguinKind.PersistentHuddle, 3)]
+    [InlineData(PenguinKind.PersistentHuddle, 4)]
     public void Direct_bird_attempts_a_visible_group_across_a_blocked_corridor(PenguinKind kind, int expectedStage)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(1, 0, 10), kind);
+        IWellbeingPenguin bird = Create(new HuddleSettings(1, 0, 10), kind);
         IHexMap line = new HexMap(16, 1, 1);
         var step = Plan(bird, [new(2, 0), new(5, 0), new(9, 0), new(10, 0)], line);
         var state = new double[3];
@@ -117,7 +117,7 @@ public sealed class WellbeingTests
     [InlineData(PenguinKind.ReevaluatingHuddle, 4)]
     public void Reconsidering_the_goal_can_prefer_a_new_group(PenguinKind kind, ushort expectedQ)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(1, 0, 10), kind);
+        IWellbeingPenguin bird = Create(new HuddleSettings(1, 0, 10), kind);
         IHexMap line = new HexMap(16, 1, 1);
         Assert.Equal(new PenguinPosition(5, 0), Plan(bird, [new(4, 0), new(9, 0), new(10, 0)], line));
         Assert.Equal(new PenguinPosition(expectedQ, 0),
@@ -129,7 +129,7 @@ public sealed class WellbeingTests
     [InlineData(PenguinKind.ShelterHuddle, 11)]
     public void Fifth_shelter_row_can_favor_the_more_distant_group(PenguinKind kind, ushort expectedQ)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, new HuddleSettings(1, 0, 10), kind);
+        IWellbeingPenguin bird = Create(new HuddleSettings(1, 0, 10), kind);
         IHexMap line = new HexMap(30, 1, 1);
         PenguinPosition[] positions =
             [new(10, 0), new(5, 0), new(6, 0), new(7, 0), new(8, 0),
@@ -142,7 +142,7 @@ public sealed class WellbeingTests
     [InlineData(PenguinKind.LeewardHuddle, 7)]
     public void Leeward_bonus_can_favor_a_farther_sheltered_field(PenguinKind kind, ushort expectedQ)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, HuddleSettings.LeewardDefault, kind);
+        IWellbeingPenguin bird = Create(HuddleSettings.LeewardDefault, kind);
         IHexMap line = new HexMap(30, 1, 1);
         PenguinPosition[] positions =
             [new(6, 0), new(0, 0), new(1, 0), new(2, 0), new(3, 0), new(4, 0), new(14, 0), new(15, 0)];
@@ -154,7 +154,7 @@ public sealed class WellbeingTests
     [InlineData(0, 4)]
     public void Bird_follows_the_group_to_the_north_in_south_wind(double windSpeed, int expectedStage)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, HuddleSettings.LeewardDefault, PenguinKind.WindFollowingHuddle);
+        IWellbeingPenguin bird = Create(HuddleSettings.LeewardDefault, PenguinKind.WindFollowingHuddle);
         PenguinPosition[] positions = [Center, new(6, 5), new(7, 5)];
         bird.PrepareMoves(positions.ToHashSet(), new Random(42));
         ISimulationStep step = new SimulationStep(_map, Array.AsReadOnly(positions));
@@ -173,7 +173,7 @@ public sealed class WellbeingTests
     [InlineData(true, 3)]
     public void Dense_edge_rule_gathers_sparse_birds_and_reserves_circling_for_dense_groups(bool dense, int stage)
     {
-        IWellbeingPenguin bird = new WellbeingPenguin(1, HuddleSettings.LeewardDefault, PenguinKind.DenseEdgeHuddle);
+        IWellbeingPenguin bird = Create(HuddleSettings.LeewardDefault, PenguinKind.DenseEdgeHuddle);
         PenguinPosition[] positions = dense
             ? [Center, new(6, 5), new(7, 5), new(7, 6), new(7, 7), new(6, 4), new(5, 4), new(5, 3), new(4, 4)]
             : [Center, new(8, 5)];
@@ -187,6 +187,11 @@ public sealed class WellbeingTests
         {
             Assert.Equal(new PenguinPosition(6, 6), choice);
         }
+    }
+
+    private static IWellbeingPenguin Create(HuddleSettings settings, PenguinKind kind = PenguinKind.MinimalHuddle)
+    {
+        return (IWellbeingPenguin)new PenguinFactory().Create(kind, 1, settings);
     }
 
     private PenguinPosition? Plan(IWellbeingPenguin bird, PenguinPosition[] positions, IHexMap? map = null)

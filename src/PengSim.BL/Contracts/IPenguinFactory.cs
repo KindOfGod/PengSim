@@ -6,8 +6,8 @@ namespace PengSim.BL.Contracts;
 public interface IPenguinFactory
 {
     /// <summary>
-    /// Creates a penguin of <paramref name="kind"/> with the given ID, starting at 1. MinimalHuddle uses
-    /// the supplied settings, or its default weights and sight range when omitted.
+    /// Creates a penguin of <paramref name="kind"/> with the given ID, starting at 1. Huddle kinds use
+    /// the supplied settings, or the kind's default settings when omitted.
     /// Throws an <see cref="ArgumentOutOfRangeException"/> for an unknown kind.
     /// </summary>
     IPenguin Create(PenguinKind kind, ushort id, HuddleSettings? huddle = null);

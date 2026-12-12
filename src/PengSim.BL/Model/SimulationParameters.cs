@@ -90,9 +90,9 @@ public sealed record SimulationParameters : ISimulationParameters
         {
             throw new ArgumentException("Legacy codes only support X, Y and Z.", nameof(Huddle));
         }
-        if (PenguinKind is not (PenguinKind.MinimalHuddle or PenguinKind.PersistentHuddle or PenguinKind.DirectHuddle or PenguinKind.ReevaluatingHuddle or PenguinKind.DensityHuddle or PenguinKind.ShelterHuddle or PenguinKind.LeewardHuddle or PenguinKind.WindFollowingHuddle or PenguinKind.DenseEdgeHuddle or PenguinKind.LegacyHuddle) && Huddle != HuddleSettings.Default)
+        if (!PenguinKind.UsesHuddleSettings() && Huddle != HuddleSettings.Default)
         {
-            throw new ArgumentException("Custom huddle settings require the MinimalHuddle kind.", nameof(Huddle));
+            throw new ArgumentException("Custom huddle settings require a huddle kind.", nameof(Huddle));
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);

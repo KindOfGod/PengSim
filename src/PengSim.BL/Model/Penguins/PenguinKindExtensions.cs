@@ -17,10 +17,4 @@ public static class PenguinKindExtensions
     {
         return kind.HyperparameterCount() > 0;
     }
-
-    /// <summary>The hyperparameters the factory, the codec and the parameter forms start from for this kind.</summary>
-    public static HuddleHyperparameters DefaultHyperparameters(this PenguinKind kind)
-    {
-        return HuddleHyperparameters.Default;
-    }
 }

@@ -8,7 +8,7 @@ public sealed class PenguinFactory : IPenguinFactory
     /// <inheritdoc />
     public IPenguin Create(PenguinKind kind, ushort id, HuddleHyperparameters? hyperparameters = null)
     {
-        var resolved = hyperparameters ?? kind.DefaultHyperparameters();
+        var resolved = hyperparameters ?? HuddleHyperparameters.Default;
         return kind switch
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),

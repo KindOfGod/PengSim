@@ -32,7 +32,7 @@ app.MapGet("/api/schema", () =>
         {
             Name = kind.ToString(),
             Number = (int)kind,
-            Defaults = kind.DefaultHyperparameters().ToList().Take(kind.HyperparameterCount()),
+            Defaults = HuddleHyperparameters.Default.ToList().Take(kind.HyperparameterCount()),
         }),
         HyperparameterNames = HuddleHyperparameters.Names.Select(name => name.Replace('_', ' ')),
         EnvironmentKinds = EnvironmentCoefficients.ByKind.Select(pair => new

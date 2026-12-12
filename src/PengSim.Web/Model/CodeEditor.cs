@@ -49,7 +49,7 @@ internal sealed class CodeEditor(ISimulationParametersCodec codec, IEnvironmentF
             PenguinPopulation = form.Penguins,
             PenguinDistribution = form.Distribution,
             PenguinKind = form.Kind,
-            Hyperparameters = form.Kind.DefaultHyperparameters().WithLeading(form.Hyperparameters),
+            Hyperparameters = HuddleHyperparameters.Default.WithLeading(form.Hyperparameters),
             Seed = form.Seed,
             SimulatedSteps = form.Steps,
             WindDirection = ToFunction(form.WindDirection, "wind direction"),

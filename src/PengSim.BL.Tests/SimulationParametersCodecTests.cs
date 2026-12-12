@@ -205,7 +205,7 @@ public sealed class SimulationParametersCodecTests
     public void Encode_writes_the_kind_and_all_of_its_hyperparameters_into_one_segment(PenguinKind kind, bool custom,
         string expected)
     {
-        var hyperparameters = custom ? new HuddleHyperparameters(12, 3, 41, 4) : kind.DefaultHyperparameters();
+        var hyperparameters = custom ? new HuddleHyperparameters(12, 3, 41, 4) : HuddleHyperparameters.Default;
         var code = _codec.Encode(ValidParameters with { PenguinKind = kind, Hyperparameters = hyperparameters });
 
         Assert.Equal(expected, code.Split(Delimiter)[PenguinKindSegment]);

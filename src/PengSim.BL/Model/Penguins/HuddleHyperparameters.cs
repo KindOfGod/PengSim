@@ -1,7 +1,7 @@
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// The hyperparameters of the huddle kinds, fixed for a whole run.
+/// The hyperparameters of the huddle kind, fixed for a whole run.
 /// </summary>
 /// <param name="NeighborWeight">The weight of a nearby bird, or of its absence, in a field score.</param>
 /// <param name="WindWeight">The extra weight of a bird, or of its absence, on the upwind side.</param>

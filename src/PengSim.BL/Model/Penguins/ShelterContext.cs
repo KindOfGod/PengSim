@@ -10,12 +10,10 @@ namespace PengSim.BL.Model.Penguins;
 /// <param name="Occupied">The occupancy at the start of the step.</param>
 /// <param name="Weather">The weather of the step.</param>
 /// <param name="CurrentScore">The field score of the current cell.</param>
-/// <param name="EdgeStep">The downwind step along the group edge, or null outside a crowd.</param>
 internal readonly record struct ShelterContext(
     IHexMap Map,
     IReadOnlyList<PenguinPosition> Positions,
     PenguinPosition Current,
     IReadOnlySet<PenguinPosition> Occupied,
     Weather Weather,
-    int CurrentScore,
-    PenguinPosition? EdgeStep);
+    int CurrentScore);

@@ -14,9 +14,9 @@ namespace PengSim.BL.Serialization;
 /// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// The penguin kind segment holds the kind followed by its hyperparameters, joined with
-/// <see cref="CoefficientDelimiter"/> in their fixed order, such as <c>BzCz3z29z4</c> for kind 11 with 12, 3, 41
+/// <see cref="CoefficientDelimiter"/> in their fixed order, such as <c>1zCz3z29z4</c> for kind 1 with 12, 3, 41
 /// and 4. The encoder writes all of the kind's hyperparameters. The decoder also accepts fewer, and the missing
-/// trailing ones take the kind's defaults, so <c>Bz5</c> is kind 11 with neighbor weight 5.
+/// trailing ones take the kind's defaults, so <c>1z5</c> is kind 1 with neighbor weight 5.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
 /// when negative, and trailing zero coefficients are left out. For example, <c>2zn1F4z12CzC</c> is a sine
@@ -100,7 +100,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
         return parameters;
     }
 
-    /// <summary>Writes the kind and all hyperparameters it uses, for example <c>BzCz3z29z4</c>, or only the kind.</summary>
+    /// <summary>Writes the kind and all hyperparameters it uses, for example <c>1zCz3z29z4</c>, or only the kind.</summary>
     private static string EncodePenguinKind(PenguinKind kind, HuddleHyperparameters hyperparameters)
     {
         var values = hyperparameters.ToList().Take(kind.HyperparameterCount()).Select(value => IntegerToHex(value));
@@ -122,7 +122,7 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
                 $"{kind} takes at most {kind.HyperparameterCount()} hyperparameter(s), but the code gives {values.Length}.",
                 nameof(segment));
         }
-        return (kind, kind.DefaultHyperparameters().WithLeading(values));
+        return (kind, HuddleHyperparameters.Default.WithLeading(values));
     }
 
     /// <summary>Writes the kind and the coefficients without trailing zeros, for example <c>0z1F4</c> for a constant 5.00.</summary>

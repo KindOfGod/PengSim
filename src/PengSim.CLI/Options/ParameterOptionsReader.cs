@@ -26,7 +26,7 @@ internal sealed class ParameterOptionsReader(
             PenguinPopulation = arguments.GetRequiredNumber<ushort>("penguins"),
             PenguinDistribution = arguments.GetRequiredChoice<PenguinDistribution>("distribution"),
             PenguinKind = selection.Kind,
-            Hyperparameters = selection.ApplyTo(selection.Kind.DefaultHyperparameters()),
+            Hyperparameters = selection.ApplyTo(HuddleHyperparameters.Default),
             Seed = arguments.GetOptionalNumber<ushort>("seed") ?? (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = arguments.GetRequiredNumber<int>("steps"),
             WindDirection = ReadEnvironment(arguments, "wind-direction"),

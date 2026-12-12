@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
@@ -146,9 +147,13 @@ internal sealed class Simulation : ISimulation
 
     private IReadOnlyDictionary<ushort, DesiredMoves> PlanDesiredMoves(ISimulationStep start, Weather weather)
     {
-        foreach (var penguin in _preparedPenguins)
+        if (_preparedPenguins.Length > 0)
         {
-            penguin.PrepareMoves(_occupiedCells, _random);
+            var targetScores = new ConcurrentDictionary<PenguinPosition, int>();
+            foreach (var penguin in _preparedPenguins)
+            {
+                penguin.PrepareMoves(_occupiedCells, _random, targetScores);
+            }
         }
 
         var ranked = new DesiredMoves[start.Positions.Count];

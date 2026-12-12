@@ -18,12 +18,28 @@ There are two penguin kinds: **0 CenterApproaching**, the demo rule that steps t
 
 A bird starts with wellbeing zero. After each move it adds the signed score of its actual field. A filled ring position at distance d contributes +neighbor weight/d and a missing one −neighbor weight/d. In wind the upwind position also contributes ±wind weight/d. The first five rings within sight count. An exposed edge gives the same penalty as empty ground. Wind speed above zero activates the wind term.
 
-Each bird first checks staying and then its free neighbors. A local field qualifies if wellbeing + forecast steps × field score is strictly positive. It stays if possible, otherwise it takes the highest-scoring qualifying neighbor. If none qualifies, it looks for shelter among the free cells within sight that border a visible bird:
+### How a huddle penguin chooses its next step
 
-- **Outside a crowd** (fewer than eight other birds within two hex steps) it gathers: cells next to any visible bird count, including single birds, and any cell that scores better than its own field is a target.
-- **In a crowd** only cells next to birds that touch another bird count, and only cells that keep its wellbeing positive are targets. Without one it takes the free step that moves furthest downwind while it stays next to the group.
+Each penguin plans against the same positions at the start of the iteration. The four stages below match the `planning_stage` column in CSV and Parquet logs.
 
-Candidate cells are scored from the cell itself. Targets that keep wellbeing positive rank first, then the score plus a leeward bonus, then the distance. The bird steps to the free neighbor closest to its target. With no target and no edge step it explores a random free direction. An entirely blocked bird stays. CSV and Parquet state columns expose wellbeing, actual field score and the planned stage.
+```mermaid
+flowchart TD
+    A["1. Check the current cell and free neighbors"] --> B{"Positive forecast?"}
+    B -->|Yes| C["Stay or choose the best qualifying neighbor"]
+    B -->|No| D["2. Search for shelter within sight"]
+    D --> E{"Better target found?"}
+    E -->|Yes| F["Step toward the target"]
+    E -->|No| G{"3. Can it follow the huddle edge?"}
+    G -->|Yes| H["Move downwind along the edge"]
+    G -->|No| I["4. Pick a random free neighbor"]
+```
+
+1. **Local.** A penguin stays if its forecast (`wellbeing + forecast steps × field score`) is positive or it has no free neighbor. Otherwise it ranks neighbors with a positive forecast by field score.
+2. **Search for shelter.** If a downwind edge step is available, the penguin looks for a better field with a positive forecast next to a visible pair or group. Without an edge step, it also considers single birds and improvements that still leave the forecast negative. Positive forecasts rank first, followed by field score plus a leeward bonus, then distance. The penguin takes the free step closest to its target.
+3. **Follow the edge.** If the search fails, the penguin can follow the edge when it sees at least eight other birds within two hex steps. It takes the step with the most downwind progress while staying next to the same group member.
+4. **Explore.** With no suitable edge step, the penguin tries free neighbors in a random order determined by the simulation seed.
+
+Penguins share the score of each shelter target for one iteration. Each penguin subtracts its own contribution before comparing targets. After movement, it updates its wellbeing from the actual positions.
 
 Use **[2] Simulation from code** with `AyAyAy50y0y1y2Ay64y0z2328y0z1F4y0zn7D0` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. For 500 birds on 100-cell sides with south wind over 10,000 steps, use `64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z1F4y0zn7D0`. Earlier versions had kinds 2 to 11. Kind 1 is the former kind 11, and codes for the other kinds no longer decode.
 

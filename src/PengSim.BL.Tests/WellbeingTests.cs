@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model;
 using PengSim.BL.Model.Environment;
@@ -10,6 +11,27 @@ public sealed class WellbeingTests
     private static readonly Weather EastWind = new(90, 5, -20);
     private static readonly PenguinPosition Center = new(5, 5);
     private readonly IHexMap _map = new HexMap(12, 12, 12);
+
+    [Theory]
+    [InlineData(1, 5)]
+    [InlineData(5, 5)]
+    [InlineData(15, 0)]
+    public void Shared_target_score_excludes_each_observer_and_its_wind_cover(ushort sight, int windSpeed)
+    {
+        var settings = new HuddleHyperparameters(2, 3, sight);
+        var weather = new Weather(90, windSpeed, -20);
+        PenguinPosition[] positions = [new(6, 5), new(5, 6), new(8, 5), new(11, 5)];
+        var occupied = positions.ToHashSet();
+        var scores = new ConcurrentDictionary<PenguinPosition, int>();
+        foreach (var observer in positions)
+        {
+            var context = new ShelterContext(_map, positions, observer, occupied, weather, 0);
+            var others = positions.Where(cell => cell != observer).ToHashSet();
+            var expected = HuddleScoring.FieldScore(settings, _map, Center, null, others, weather);
+            Assert.Equal(expected, HuddleScoring.TargetScore(settings, context, Center, scores));
+        }
+        Assert.Single(scores);
+    }
 
     [Fact]
     public void Three_neighbors_can_still_leave_the_bird_cooling_in_wind()
@@ -133,7 +155,7 @@ public sealed class WellbeingTests
         PenguinPosition[] positions = dense
             ? [Center, new(6, 5), new(7, 5), new(7, 6), new(7, 7), new(6, 4), new(5, 4), new(5, 3), new(4, 4)]
             : [Center, new(8, 5)];
-        bird.PrepareMoves(positions.ToHashSet(), new Random(42));
+        bird.PrepareMoves(positions.ToHashSet(), new Random(42), new());
         ISimulationStep step = new SimulationStep(_map, Array.AsReadOnly(positions));
         var choice = bird.GetDesiredMoves(step, new Weather(180, 5, -20)).First;
         var state = new double[3];
@@ -152,7 +174,7 @@ public sealed class WellbeingTests
 
     private PenguinPosition? Plan(IWellbeingPenguin bird, PenguinPosition[] positions, IHexMap? map = null)
     {
-        bird.PrepareMoves(positions.ToHashSet(), new Random(42));
+        bird.PrepareMoves(positions.ToHashSet(), new Random(42), new());
         ISimulationStep step = new SimulationStep(map ?? _map, Array.AsReadOnly(positions));
         return bird.GetDesiredMoves(step, EastWind).First;
     }

@@ -58,6 +58,16 @@ dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 
 
 Hyperparameters follow the kind, separated by commas, in the order neighbor weight, wind weight, sight range and forecast steps. Values you leave off keep the kind's defaults, or the code's values with `--code`. With `--code`, `--kind` must name the code's kind. The run prints its parameter code and writes `replay.txt`, `environment.<format>` and `penguins.<format>` to a new folder `logs/<format>/run_<time>/`. Run with `--help` for all options.
 
+## Edit a code
+
+`src/PengSim.Web` is a small local page for changing single parameters of a code:
+
+```bash
+dotnet run --project src/PengSim.Web
+```
+
+Open http://localhost:5080, paste a code, and click **Load**. Every parameter appears as a field. Any change is encoded right away, and the new code highlights the segments that changed. Changing the kind resets its hyperparameters to the new kind's defaults. `http://localhost:5080/?code=<code>` opens a code directly. Copy the new code into the UI or the CLI with `--code`.
+
 ## Measure render times
 
 ```bash
@@ -91,7 +101,8 @@ The **main map** shows the area you are looking at. The **minimap** shows the wh
 - `src/PengSim.BL/` — simulation logic
 - `src/PengSim.UI/` — terminal visualization and demo
 - `src/PengSim.CLI/` — command line for logged runs
-- `src/PengSim.BL.Tests/`, `src/PengSim.CLI.Tests/` — tests
+- `src/PengSim.Web/` — local page for editing parameter codes
+- `src/PengSim.BL.Tests/`, `src/PengSim.CLI.Tests/`, `src/PengSim.Web.Tests/` — tests
 - [AI design log](src/Doc/ai_doc.md) — change history and design decisions
 - [How rendering works](src/PengSim.UI/RENDERING.md) — short technical overview
 

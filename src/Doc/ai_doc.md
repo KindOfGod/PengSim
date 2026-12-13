@@ -525,3 +525,7 @@ The remaining huddle rule ranks targets directly and returns only the next step.
 ## Reusing movement planning buffers
 
 Each huddle penguin clears its own candidate dictionary before each shelter search. It reuses the capacity while computing fresh observer-specific scores from the shared per-step shelter cache. Target selection and movement ranking stay inside the agent. Simulation reuses one preference array indexed by ID minus one. Parallel planning fills every slot before shuffled conflict resolution starts, avoiding a second copy into a dictionary. Each recorded step still owns a fresh position array. Random draws and their order are unchanged.
+
+## Polar theme for the parameter editor
+
+The local web editor uses a responsive layout with a bundled penguin illustration. Dark mode is the default and the theme button saves a light or dark preference in browser storage when available. Only the latest edit can update the displayed code, and copying stays disabled until the server validates the edit. This prevents copying a stale code while changing parameters. The API, parameter format and simulation rules are unchanged.

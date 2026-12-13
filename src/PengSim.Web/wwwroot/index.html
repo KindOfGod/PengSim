@@ -1,232 +1,87 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>PengSim code editor</title>
-<style>
-  body { font: 14px/1.4 system-ui, sans-serif; max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #1d2733; }
-  h1 { font-size: 1.3rem; margin-bottom: 1rem; }
-  fieldset { border: 1px solid #d5dbe3; border-radius: 6px; margin: 0 0 1rem; padding: .6rem 1rem 1rem; }
-  legend { font-weight: 600; padding: 0 .3rem; }
-  label { display: inline-flex; flex-direction: column; font-size: 12px; color: #536170; margin: .3rem .8rem .3rem 0; }
-  input, select, button { font: inherit; padding: .3rem .45rem; border: 1px solid #b8c2ce; border-radius: 4px; }
-  input[type=number] { width: 7rem; }
-  .code { font-family: ui-monospace, monospace; width: 100%; box-sizing: border-box; }
-  .row { display: flex; gap: .5rem; align-items: center; }
-  .row .code { flex: 1; }
-  button { background: #eef2f6; cursor: pointer; }
-  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
-  .env { display: flex; flex-wrap: wrap; align-items: flex-end; }
-  .env > span { width: 9rem; font-weight: 600; padding-bottom: .55rem; }
-  .env select, #randomSeed { margin: .3rem .8rem .3rem 0; vertical-align: bottom; }
-  #output { font-family: ui-monospace, monospace; padding: .5rem; background: #f4f6f9; border-radius: 4px; word-break: break-all; min-height: 1.4em; flex: 1; }
-  #output mark { background: #fde68a; }
-  #error { color: #b91c1c; min-height: 1.4em; margin-top: .4rem; }
-  .muted { color: #6b7785; font-size: 12px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PengSim · Parameter editor</title>
+  <link rel="stylesheet" href="editor.css">
+  <script defer src="editor.js"></script>
 </head>
 <body>
-<h1>PengSim code editor</h1>
-
-<fieldset>
-  <legend>Code</legend>
-  <div class="row">
-    <input id="input" class="code" spellcheck="false" placeholder="Paste a parameter code">
-    <button id="load" class="primary">Load</button>
-  </div>
-</fieldset>
-
-<form id="form" hidden>
-  <fieldset>
-    <legend>Map</legend>
-    <label>side A<input type="number" name="sideA" min="1"></label>
-    <label>side B<input type="number" name="sideB" min="1"></label>
-    <label>side C<input type="number" name="sideC" min="1"></label>
-  </fieldset>
-  <fieldset>
-    <legend>Penguins</legend>
-    <label>count<input type="number" name="penguins" min="1"></label>
-    <label>distribution<select name="distribution"></select></label>
-    <label>kind<select name="kind"></select></label>
-    <div id="hyperparameters"></div>
-  </fieldset>
-  <fieldset>
-    <legend>Run</legend>
-    <label>seed<input type="number" name="seed" min="0" max="65535"></label>
-    <button type="button" id="randomSeed">Random seed</button>
-    <label>steps<input type="number" name="steps" min="1"></label>
-  </fieldset>
-  <fieldset>
-    <legend>Weather</legend>
-    <div class="env" data-env="windDirection"><span>Wind direction °</span></div>
-    <div class="env" data-env="windSpeed"><span>Wind speed m/s</span></div>
-    <div class="env" data-env="temperature"><span>Temperature °C</span></div>
-  </fieldset>
-</form>
-
-<fieldset>
-  <legend>New code</legend>
-  <div class="row">
-    <div id="output"></div>
-    <button id="copy">Copy</button>
-  </div>
-  <div id="error"></div>
-  <div class="muted">Changed segments are highlighted against the loaded code.</div>
-</fieldset>
-
-<script>
-const $ = selector => document.querySelector(selector);
-const form = $("#form");
-let schema;
-let loadedCode = "";
-let encodeTimer;
-
-async function post(path, body) {
-  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const json = await response.json();
-  if (!response.ok) {
-    throw new Error(json.error ?? response.statusText);
-  }
-  return json;
-}
-
-function option(value, text) {
-  const element = document.createElement("option");
-  element.value = value;
-  element.textContent = text;
-  return element;
-}
-
-function numberInput(name, value, step) {
-  const label = document.createElement("label");
-  label.textContent = name;
-  const input = document.createElement("input");
-  input.type = "number";
-  input.step = step;
-  input.value = value;
-  label.append(input);
-  return label;
-}
-
-function kindInfo(name) {
-  return schema.kinds.find(kind => kind.name === name);
-}
-
-function renderHyperparameters(values) {
-  const box = $("#hyperparameters");
-  box.replaceChildren(...values.map((value, index) => numberInput(schema.hyperparameterNames[index], value, 1)));
-  box.querySelectorAll("input").forEach(input => input.min = 0);
-}
-
-function renderEnvironment(key, environment) {
-  const box = document.querySelector(`[data-env=${key}]`);
-  const select = document.createElement("select");
-  schema.environmentKinds.forEach(kind => select.append(option(kind.name, kind.name.toLowerCase())));
-  select.value = environment.kind;
-  const kind = schema.environmentKinds.find(item => item.name === environment.kind);
-  const inputs = kind.coefficients.map((info, index) =>
-    numberInput(info.label, environment.coefficients[index] ?? 0, info.isValue ? 0.01 : 1));
-  select.addEventListener("change", () => {
-    const next = schema.environmentKinds.find(item => item.name === select.value);
-    renderEnvironment(key, { kind: select.value, coefficients: next.coefficients.map(() => 0) });
-    scheduleEncode();
-  });
-  box.replaceChildren(box.firstElementChild, select, ...inputs);
-}
-
-function readEnvironment(key) {
-  const box = document.querySelector(`[data-env=${key}]`);
-  return {
-    kind: box.querySelector("select").value,
-    coefficients: [...box.querySelectorAll("input")].map(input => Number(input.value)),
-  };
-}
-
-function fill(parameters) {
-  for (const name of ["sideA", "sideB", "sideC", "penguins", "seed", "steps", "distribution", "kind"]) {
-    form.elements[name].value = parameters[name];
-  }
-  renderHyperparameters(parameters.hyperparameters);
-  ["windDirection", "windSpeed", "temperature"].forEach(key => renderEnvironment(key, parameters[key]));
-  form.hidden = false;
-}
-
-function read() {
-  const number = name => Number(form.elements[name].value);
-  return {
-    sideA: number("sideA"), sideB: number("sideB"), sideC: number("sideC"),
-    penguins: number("penguins"),
-    distribution: form.elements.distribution.value,
-    kind: form.elements.kind.value,
-    hyperparameters: [...$("#hyperparameters").querySelectorAll("input")].map(input => Number(input.value)),
-    seed: number("seed"),
-    steps: number("steps"),
-    windDirection: readEnvironment("windDirection"),
-    windSpeed: readEnvironment("windSpeed"),
-    temperature: readEnvironment("temperature"),
-  };
-}
-
-function showCode(code) {
-  const before = loadedCode.split("y");
-  const output = $("#output");
-  output.replaceChildren();
-  code.split("y").forEach((segment, index) => {
-    if (index > 0) {
-      output.append("y");
-    }
-    output.append(segment === before[index] ? segment : Object.assign(document.createElement("mark"), { textContent: segment }));
-  });
-  $("#error").textContent = "";
-}
-
-function scheduleEncode() {
-  clearTimeout(encodeTimer);
-  encodeTimer = setTimeout(encode, 200);
-}
-
-async function encode() {
-  try {
-    showCode((await post("/api/encode", read())).code);
-  } catch (error) {
-    $("#error").textContent = error.message;
-  }
-}
-
-async function load() {
-  try {
-    const code = $("#input").value.trim();
-    const parameters = await post("/api/decode", { code });
-    loadedCode = code;
-    fill(parameters);
-    showCode(code);
-  } catch (error) {
-    $("#error").textContent = error.message;
-  }
-}
-
-async function start() {
-  schema = await (await fetch("/api/schema")).json();
-  schema.distributions.forEach(name => form.elements.distribution.append(option(name, name.toLowerCase())));
-  schema.kinds.forEach(kind => form.elements.kind.append(option(kind.name, `${kind.number} ${kind.name}`)));
-  form.addEventListener("input", scheduleEncode);
-  form.elements.kind.addEventListener("change", () => {
-    renderHyperparameters(kindInfo(form.elements.kind.value).defaults);
-    scheduleEncode();
-  });
-  $("#randomSeed").addEventListener("click", () => {
-    form.elements.seed.value = Math.floor(Math.random() * 65536);
-    scheduleEncode();
-  });
-  $("#load").addEventListener("click", load);
-  $("#input").addEventListener("keydown", event => event.key === "Enter" && load());
-  $("#copy").addEventListener("click", () => navigator.clipboard.writeText($("#output").textContent));
-  const fromUrl = new URLSearchParams(location.search).get("code");
-  $("#input").value = fromUrl ?? "64y64y64y1F4y2y1z2z1zFz4y3039y2710y0z6978y0z78Ay0zn91A";
-  await load();
-}
-
-start();
-</script>
+<header>
+  <svg viewBox="0 0 40 44" class="logo" aria-hidden="true">
+    <path fill="#70e7da" d="M20 1Q34 1 36 22L40 36 33 32Q30 42 20 42T7 32L0 36 4 22Q6 1 20 1"/>
+    <path fill="#0a1a2d" d="M20 5Q32 5 32 22Q32 38 20 38T8 22Q8 5 20 5"/>
+    <path fill="white" d="M20 15C5 2 7 38 20 38S35 2 20 15"/>
+    <path stroke="#10213b" stroke-width="3" stroke-linecap="round" d="M15 18v1m10 0v-1"/>
+    <path fill="#ffab4a" d="M15 22h10l-5 5z"/>
+  </svg>
+  <strong>PengSim</strong><span class="subtitle">Parameter editor</span>
+  <button id="theme" aria-label="Switch to light mode" title="Switch to light mode">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19 M5 19l1.5-1.5m11-11L19 5"/></g>
+      <path class="moon" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/>
+    </svg>
+  </button>
+</header>
+<main>
+  <section class="hero">
+    <h1>Simulation setup</h1>
+    <label for="input">Parameter code</label>
+    <div class="row">
+      <input id="input" spellcheck="false" autocomplete="off" placeholder="Paste a parameter code">
+      <button id="load">Load</button>
+    </div>
+    <div id="loadError" role="alert"></div>
+  </section>
+  <form id="form" hidden>
+    <section>
+      <h2><svg viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7l9 5 9-5m-9 5v10"/></svg>Map &amp; run</h2>
+      <div class="fields">
+        <label>Side A<input type="number" name="sideA" min="1"></label>
+        <label>Side B<input type="number" name="sideB" min="1"></label>
+        <label>Side C<input type="number" name="sideC" min="1"></label>
+      </div>
+      <div class="fields run">
+        <div><label for="seed">Seed</label><div class="row">
+          <input id="seed" type="number" name="seed" min="0" max="65535">
+          <button type="button" id="randomSeed" aria-label="Random seed" title="Random seed">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></svg>
+          </button>
+        </div></div>
+        <label>Steps<input type="number" name="steps" min="1"></label>
+      </div>
+    </section>
+    <section>
+      <h2><svg viewBox="0 0 24 24"><path d="M5 14Q5 3 12 3T19 14Q19 21 12 21T5 14M5 11l-3 6m17-6 3 6M10 10l2 2 2-2M10 7v.1M14 7v.1"/></svg>Penguins</h2>
+      <div class="fields birds">
+        <label>Count<input type="number" name="penguins" min="1"></label>
+        <label>Distribution<select name="distribution"></select></label>
+        <label>Kind<select name="kind"></select></label>
+      </div>
+      <div class="fields" id="hyperparameters"></div>
+    </section>
+    <section class="weather">
+      <h2><svg viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/></svg>Weather</h2>
+      <div class="fields conditions">
+        <div class="env" data-env="windDirection"><span>Wind direction (°)</span></div>
+        <div class="env" data-env="windSpeed"><span>Wind speed (m/s)</span></div>
+        <div class="env" data-env="temperature"><span>Temperature (°C)</span></div>
+      </div>
+    </section>
+  </form>
+  <section class="result">
+    <h2><svg viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>New code</h2>
+    <div class="row">
+      <code id="output" tabindex="0"></code>
+      <button id="copy" disabled>
+        <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
+        <span aria-live="polite">Copy</span>
+      </button>
+    </div>
+    <div id="error" role="alert"></div>
+    <small>Changes to the loaded code are highlighted.</small>
+  </section>
+</main>
 </body>
 </html>

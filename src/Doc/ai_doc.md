@@ -480,3 +480,7 @@ Kind 10 requires strictly positive forecast wellbeing at a visible destination i
 ## Gathering before windward edge exploration
 
 Kind 11 keeps the local wellbeing rule and prioritizes positive recovery in stage two. A downwind edge step is available only with eight other birds within two hex steps and continued contact with a member of the same group. If no such step is possible, stage two also accepts strictly better fields with a still-negative forecast and can use a lone visible bird as a gathering point. These changes let sparse birds collect without requiring fully formed shelter in advance. The random fallback and seeded draw order are preserved. Kind 10 retains its original behavior.
+
+## Reusing movement planning buffers
+
+Each wellbeing penguin clears its own candidate dictionary before each shelter search and recomputes scores from the current snapshot. Reusing capacity avoids repeated allocations while keeping target selection and move ranking inside the agent. Simulation reuses one preference array indexed by ID minus one. Parallel planning fills every slot before the shuffled conflict resolution starts. Recorded positions still use a fresh array per step. The random draws and their order are unchanged.

@@ -26,6 +26,9 @@ internal sealed class Simulation : ISimulation
     /// <summary>The penguin IDs in the order they move in the current step, reshuffled before each step.</summary>
     private readonly ushort[] _moveOrder;
 
+    /// <summary>Each penguin overwrites its own slot before conflict resolution reads the rankings.</summary>
+    private readonly DesiredMoves[] _preferences;
+
     /// <summary>Draws the start cells of this run's penguins from <see cref="_random"/>.</summary>
     private readonly IPenguinDistribution _distribution;
 
@@ -91,6 +94,7 @@ internal sealed class Simulation : ISimulation
         _random = random;
         _distribution = distribution;
         _moveOrder = new ushort[parameters.PenguinPopulation];
+        _preferences = new DesiredMoves[parameters.PenguinPopulation];
         Weather = new WeatherProvider(parameters.WindDirection, parameters.WindSpeed, parameters.Temperature);
 
         _frames.Add(new SimulationStep(_map, _initialPositions.AsReadOnly()));
@@ -108,8 +112,8 @@ internal sealed class Simulation : ISimulation
     public void Step()
     {
         var state = FreezeStepState();
-        var preferences = PlanDesiredMoves(state.Frame, state.Weather);
-        var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
+        PlanDesiredMoves(state.Frame, state.Weather);
+        var positions = ResolveDesiredMoves(state.Frame.Positions);
         Parallel.For(0, _wellbeingPenguins.Length, PlanningOptions, index =>
         {
             var bird = _wellbeingPenguins[index];
@@ -141,38 +145,28 @@ internal sealed class Simulation : ISimulation
         return (_frames[^1], Weather.GetWeather(_frames.Count));
     }
 
-    private IReadOnlyDictionary<ushort, DesiredMoves> PlanDesiredMoves(ISimulationStep start, Weather weather)
+    private void PlanDesiredMoves(ISimulationStep start, Weather weather)
     {
         foreach (var penguin in _preparedPenguins)
         {
             penguin.PrepareMoves(_occupiedCells, _random);
         }
 
-        var ranked = new DesiredMoves[start.Positions.Count];
-        Parallel.For(0, ranked.Length, PlanningOptions, index =>
+        Parallel.For(0, _preferences.Length, PlanningOptions, index =>
         {
             var id = (ushort)(index + 1);
-            ranked[index] = _penguins[id].GetDesiredMoves(start, weather);
+            _preferences[index] = _penguins[id].GetDesiredMoves(start, weather);
         });
-
-        var preferences = new Dictionary<ushort, DesiredMoves>(ranked.Length);
-        for (var index = 0; index < ranked.Length; index++)
-        {
-            preferences.Add((ushort)(index + 1), ranked[index]);
-        }
-
-        return preferences;
     }
 
-    private PenguinPosition[] ResolveDesiredMoves(
-        IReadOnlyList<PenguinPosition> previous, IReadOnlyDictionary<ushort, DesiredMoves> preferences)
+    private PenguinPosition[] ResolveDesiredMoves(IReadOnlyList<PenguinPosition> previous)
     {
         var positions = new PenguinPosition[previous.Count];
         _random.Shuffle(_moveOrder);
         foreach (var id in _moveOrder)
         {
             var index = id - 1;
-            positions[index] = ApplyFirstAvailableMove(previous[index], preferences[id]);
+            positions[index] = ApplyFirstAvailableMove(previous[index], _preferences[index]);
         }
 
         return positions;

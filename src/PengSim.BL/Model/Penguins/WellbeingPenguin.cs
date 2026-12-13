@@ -14,6 +14,7 @@ internal sealed class WellbeingPenguin(ushort id, HuddleSettings settings, Pengu
     private static readonly IReadOnlyList<string> Columns = Array.AsReadOnly(new[]
         { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
+    private readonly Dictionary<PenguinPosition, int> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
     private PenguinPosition? _target;
     private long _wellbeing;
@@ -173,7 +174,8 @@ internal sealed class WellbeingPenguin(ushort id, HuddleSettings settings, Pengu
         {
             return null;
         }
-        var targets = new Dictionary<PenguinPosition, int>();
+        var targets = _candidateScores;
+        targets.Clear();
         Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
         foreach (var member in start.Positions)
         {

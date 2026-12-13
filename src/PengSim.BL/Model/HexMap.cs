@@ -121,6 +121,26 @@ public sealed class HexMap : IHexMap
     }
 
     /// <inheritdoc />
+    public (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) GetRingTriplet(
+        PenguinPosition origin, int direction, ushort radius)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(radius);
+        var (dq, dr) = NeighborOffsets[direction];
+        var q = origin.Q + (radius - 1) * dq;
+        var r = origin.R + (radius - 1) * dr;
+
+        PenguinPosition? Step(int index)
+        {
+            var (stepQ, stepR) = NeighborOffsets[index];
+            var nextQ = q + stepQ;
+            var nextR = r + stepR;
+            return Contains(nextQ, nextR) ? new PenguinPosition((ushort)nextQ, (ushort)nextR) : null;
+        }
+
+        return (Step(direction), Step((direction + 1) % 6), Step((direction + 5) % 6));
+    }
+
+    /// <inheritdoc />
     public int GetRing(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells)
     {
         ArgumentOutOfRangeException.ThrowIfZero(radius);

@@ -20,7 +20,7 @@ public sealed class WellbeingTests
     {
         var settings = new HuddleHyperparameters(2, 3, sight);
         var weather = new Weather(90, windSpeed, -20);
-        PenguinPosition[] positions = [new(6, 5), new(5, 6), new(8, 5), new(11, 5)];
+        PenguinPosition[] positions = [new(6, 5), new(5, 6), new(8, 5), new(11, 5), new(6, 6), new(7, 4)];
         var occupied = positions.ToHashSet();
         var scores = new ConcurrentDictionary<PenguinPosition, int>();
         foreach (var observer in positions)
@@ -31,6 +31,46 @@ public sealed class WellbeingTests
             Assert.Equal(expected, HuddleScoring.TargetScore(settings, context, Center, scores));
         }
         Assert.Single(scores);
+    }
+
+    [Fact]
+    public void Wind_cover_counts_each_flank_at_one_quarter_on_every_ring()
+    {
+        var settings = new HuddleHyperparameters(0, 1, 5);
+        foreach (var bearing in new[] { 30, 90, 150, 210, 270, 330 })
+        {
+            var weather = new Weather(bearing, 5, -20);
+            var occupied = new HashSet<PenguinPosition>();
+            var baseline = HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather);
+            for (ushort radius = 1; radius <= 5; radius++)
+            {
+                var cells = _map.GetRingTriplet(Center, weather.UpwindDirection, radius);
+                var front = cells.Front!.Value;
+                Assert.Equal(_map.GetCellInDirection(Center, weather.UpwindDirection, radius), front);
+                Assert.NotEqual(cells.Left, cells.Right);
+                occupied.Clear();
+                occupied.Add(front);
+                var fullChange = 2 * HuddleScoring.Scale / radius;
+                Assert.Equal(baseline + fullChange, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather));
+                foreach (var flank in new[] { cells.Left!.Value, cells.Right!.Value })
+                {
+                    Assert.Equal(radius, _map.Distance(Center, flank));
+                    Assert.Equal(1, _map.Distance(front, flank));
+                    occupied.Clear();
+                    occupied.Add(flank);
+                    Assert.Equal(baseline + fullChange / 4, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Direct_cover_with_open_flanks_retains_half_the_wind_weight()
+    {
+        var settings = new HuddleHyperparameters(0, 1, 1);
+        var occupied = new HashSet<PenguinPosition> { new(6, 5) };
+        Assert.Equal(HuddleScoring.Scale / 2, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind));
+        Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, new Weather(90, 0, -20)));
     }
 
     [Fact]

@@ -218,18 +218,21 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
         var balance = 0;
         for (ushort distance = 1; distance <= Math.Min(HuddleScoring.Rings, (int)hyperparameters.SightRange); distance++)
         {
-            var upwind = map.GetCellInDirection(target, upwindDirection, distance);
-            var downwind = map.GetCellInDirection(target, downwindDirection, distance);
-            if (upwind is { } windwardBird && windwardBird != observer && occupied.Contains(windwardBird))
-            {
-                balance += HuddleScoring.Scale / distance;
-            }
-            if (downwind is { } leewardBird && leewardBird != observer && occupied.Contains(leewardBird))
-            {
-                balance -= HuddleScoring.Scale / distance;
-            }
+            var upwind = map.GetRingTriplet(target, upwindDirection, distance);
+            var downwind = map.GetRingTriplet(target, downwindDirection, distance);
+            balance += (Cover(upwind) - Cover(downwind)) * (HuddleScoring.Scale / (HuddleScoring.FrontParts * distance));
         }
         return Math.Max(0, balance) * hyperparameters.WindWeight;
+
+        int Cover((PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) cells)
+        {
+            return HuddleScoring.FrontParts * Present(cells.Front) + Present(cells.Left) + Present(cells.Right);
+        }
+
+        int Present(PenguinPosition? cell)
+        {
+            return cell is { } bird && bird != observer && occupied.Contains(bird) ? 1 : 0;
+        }
     }
 
     /// <summary>Counts the other birds within <see cref="CrowdRadius"/> of <paramref name="cell"/> that the bird can see.</summary>

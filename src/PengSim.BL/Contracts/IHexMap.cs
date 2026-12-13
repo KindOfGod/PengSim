@@ -60,6 +60,11 @@ public interface IHexMap
     /// Direction 0 points east and directions 1 through 5 follow counterclockwise.</summary>
     PenguinPosition? GetCellInDirection(PenguinPosition origin, int direction, ushort steps);
 
+    /// <summary>Returns the cell on the given ray and its two immediate neighbors on the same positive-radius
+    /// ring. Directions follow GetCellInDirection. Each off-map position is independently null.</summary>
+    (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) GetRingTriplet(
+        PenguinPosition origin, int direction, ushort radius);
+
     /// <summary>Writes the on-map cells exactly radius steps from the origin. Radius must be positive
     /// and the buffer must have room for six times the radius. Returns the number of cells written.</summary>
     int GetRing(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells);

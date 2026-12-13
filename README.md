@@ -16,7 +16,7 @@ Every run has a **parameter code**. It is shown in the analysis header next to t
 
 There are two penguin kinds: **0 CenterApproaching**, the demo rule that steps toward the map center, and **1 Huddle**, the wellbeing rule. Choose **[3] Demo simulation** or select **1 Huddle** under **[1] Simulation from parameters**. Then enter the four hyperparameters separated by spaces: neighbor weight, wind weight, sight range (in hexes) and forecast steps. Press Enter to keep **2 1 15 4**. Each one is a whole number up to 65535. Both weights can be zero. Sight range and forecast steps start at one.
 
-A bird starts with wellbeing zero. After each move it adds the signed score of its actual field. A filled ring position at distance d contributes +neighbor weight/d and a missing one −neighbor weight/d. In wind the upwind position also contributes ±wind weight/d. The first five rings within sight count. An exposed edge gives the same penalty as empty ground. Wind speed above zero activates the wind term.
+A bird starts with wellbeing zero. After each move it adds the signed score of its actual field. A filled ring position at distance d contributes +neighbor weight/d and a missing one −neighbor weight/d. In wind the upwind position also contributes ±wind weight/d. Its two immediate neighbors on the same ring each contribute ±wind weight/(4d). Occupied cells add shelter and empty cells subtract it. The first five rings within sight count. An exposed edge gives the same penalty as empty ground. Wind speed above zero activates the wind term.
 
 ### How a huddle penguin chooses its next step
 

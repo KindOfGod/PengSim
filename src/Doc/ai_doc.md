@@ -529,3 +529,7 @@ Each huddle penguin clears its own candidate dictionary before each shelter sear
 ## Polar theme for the parameter editor
 
 The local web editor uses a responsive layout with a bundled penguin illustration. Dark mode is the default and the theme button saves a light or dark preference in browser storage when available. Only the latest edit can update the displayed code, and copying stays disabled until the server validates the edit. This prevents copying a stale code while changing parameters. The API, parameter format and simulation rules are unchanged.
+
+## Quarter-weight shelter on either side of the wind
+
+Each ring now scores the upwind cell at full wind weight and its two immediate ring neighbors at one quarter each. This gives offset birds some shelter while a single directly upwind bird still gives positive net protection with both flanks open. Empty and off-map slots subtract their respective weights. The leeward comparison uses the same three positions on both sides. HexMap clips each position independently. A scale of 240 represents quarter weights exactly through ring five, including observer removal from shared scores. Random draws are unchanged, but existing windy huddle codes can produce different trajectories under this rule.

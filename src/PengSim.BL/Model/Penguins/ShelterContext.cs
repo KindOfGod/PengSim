@@ -16,4 +16,4 @@ internal readonly record struct ShelterContext(
     PenguinPosition Current,
     IReadOnlySet<PenguinPosition> Occupied,
     Weather Weather,
-    int CurrentScore);
+    long CurrentScore);

@@ -25,11 +25,11 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private static readonly IReadOnlyList<string> Columns =
         Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
-    private readonly Dictionary<PenguinPosition, int> _candidateScores = new();
+    private readonly Dictionary<PenguinPosition, long> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
-    private ConcurrentDictionary<PenguinPosition, int>? _targetScores;
+    private ConcurrentDictionary<PenguinPosition, long>? _targetScores;
     private long _wellbeing;
-    private int _lastScore;
+    private long _lastScore;
     private PlanningStage _stage;
 
     /// <inheritdoc />
@@ -45,7 +45,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
 
     /// <inheritdoc />
     void IPreparedPenguin.PrepareMoves(IReadOnlySet<PenguinPosition> occupied, Random random,
-        ConcurrentDictionary<PenguinPosition, int> targetScores)
+        ConcurrentDictionary<PenguinPosition, long> targetScores)
     {
         _occupied = occupied;
         _targetScores = targetScores;
@@ -129,7 +129,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     }
 
     /// <summary>Whether staying on a field with this score for the forecast horizon keeps wellbeing positive.</summary>
-    private bool SustainsWellbeing(int score)
+    private bool SustainsWellbeing(long score)
     {
         return _wellbeing + (long)hyperparameters.ForecastSteps * score > 0;
     }
@@ -138,7 +138,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     /// Scores the free cells within sight that border a visible group, meaning a bird with another bird next to it.
     /// With <paramref name="includeLoneBirds"/> the cells around single birds count as well.
     /// </summary>
-    private Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
+    private Dictionary<PenguinPosition, long> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
     {
         var capacity = VisibleBirdCapacity(context);
         if (capacity <= MaxStackCells)
@@ -160,7 +160,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     }
 
     /// <summary>Prefer recovery, then leeward shelter, distance and finally coordinates for deterministic ties.</summary>
-    private PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, int> targets, bool gathering)
+    private PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, long> targets, bool gathering)
     {
         PenguinPosition? best = null;
         var bestRank = (1, -context.CurrentScore, 0, (ushort)0, (ushort)0);
@@ -205,17 +205,17 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     /// Returns the wind weight times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
     /// the weighted rings within sight. Without wind or wind weight it is zero.
     /// </summary>
-    private int LeewardBonus(ShelterContext context, PenguinPosition target)
+    private long LeewardBonus(ShelterContext context, PenguinPosition target)
     {
         var (map, _, observer, occupied, weather, _) = context;
-        if (weather.WindSpeedMetersPerSecond <= 0 || hyperparameters.WindWeight == 0)
+        if (weather.WindHundredths == 0 || hyperparameters.WindWeight == 0)
         {
             return 0;
         }
 
         var upwindDirection = weather.UpwindDirection;
         var downwindDirection = (upwindDirection + 3) % 6;
-        var balance = 0;
+        var balance = 0L;
         for (ushort distance = 1; distance <= Math.Min(HuddleScoring.Rings, (int)hyperparameters.SightRange); distance++)
         {
             var upwind = map.GetRingTriplet(target, upwindDirection, distance);
@@ -263,7 +263,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private static PenguinPosition? FollowGroupEdge(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
     {
         var (map, _, current, occupied, weather, _) = context;
-        if (weather.WindSpeedMetersPerSecond <= 0)
+        if (weather.WindHundredths == 0)
         {
             return null;
         }
@@ -315,7 +315,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private int RankSustainingNeighbors(IHexMap map, ReadOnlySpan<PenguinPosition> freeNeighbors, PenguinPosition current,
         IReadOnlySet<PenguinPosition> occupied, Weather weather, Span<PenguinPosition?> choices)
     {
-        Span<(int NegativeScore, int Index)> sustaining = stackalloc (int, int)[6];
+        Span<(long NegativeScore, int Index)> sustaining = stackalloc (long, int)[6];
         var count = 0;
         for (var index = 0; index < freeNeighbors.Length; index++)
         {
@@ -335,7 +335,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     }
 
     /// <summary>Scores the free cells within sight next to <paramref name="visibleBirds"/>, the other birds within sight.</summary>
-    private Dictionary<PenguinPosition, int> CollectGroupEdgeTargets(ShelterContext context,
+    private Dictionary<PenguinPosition, long> CollectGroupEdgeTargets(ShelterContext context,
         ReadOnlySpan<PenguinPosition> visibleBirds, bool includeLoneBirds)
     {
         var (map, _, current, occupied, _, _) = context;
@@ -407,7 +407,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private bool HasExposureContrast(Weather weather)
     {
         // Without a weight that applies, every field has the same exposure.
-        return hyperparameters.NeighborWeight != 0 || (hyperparameters.WindWeight != 0 && weather.WindSpeedMetersPerSecond != 0);
+        return hyperparameters.NeighborWeight != 0 || (hyperparameters.WindWeight != 0 && weather.WindHundredths != 0);
     }
 
     private bool HasVisibleNeighbor(ShelterContext context, ReadOnlySpan<PenguinPosition> neighbors)

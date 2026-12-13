@@ -533,3 +533,13 @@ The local web editor uses a responsive layout with a bundled penguin illustratio
 ## Quarter-weight shelter on either side of the wind
 
 Each ring now scores the upwind cell at full wind weight and its two immediate ring neighbors at one quarter each. This gives offset birds some shelter while a single directly upwind bird still gives positive net protection with both flanks open. Empty and off-map slots subtract their respective weights. The leeward comparison uses the same three positions on both sides. HexMap clips each position independently. A scale of 240 represents quarter weights exactly through ring five, including observer removal from shared scores. Random draws are unchanged, but existing windy huddle codes can produce different trajectories under this rule.
+
+## Dimensionless weather factors
+
+Wind strength W and cold strength K now default to 1 and must stay in [0, 2] at every step, including placement. The temperature input means cold severity. Only missing cover is scaled, so occupied cells still reward grouping at the same rate. Calm weather removes wind bonuses, penalties and directional behavior. The quarter-weight flanks, distance weighting and per-agent decisions remain intact.
+
+WindSpeed and Temperature remain the parameter and API keys. The last two replay segments keep the existing hundredths encoding but represent factors. Replace old physical values with 0z64y0z64 for normal conditions. Old codes outside range are rejected and in-range values acquire the new meaning. The demo, CLI, web editor and terminal default to normal weather. CSV and Parquet use env_wind_strength and env_cold_strength to distinguish them from old measurements.
+
+Evaluated factors are rounded to hundredths once per step. The integer score scale is 24000 for exact hundredths and quarter weights across five rings. Scores, cache entries and rankings use 64-bit integers to accommodate maximum weights. The shared target calculation removes both the observer's reward and the cancelled exposure penalty. No random draws changed.
+
+The web editor's constant wind and cold sliders move in tenths, with 21 ticks from 0 to 2. The labels mark calm to storm and comfortable to extremely cold, with normal at 1. Numeric inputs retain hundredths so loading a code preserves finer values.

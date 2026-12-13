@@ -103,7 +103,7 @@ internal sealed class CsvSimulationLogger : ChannelSimulationLogger
         var weather = entry.Weather;
         _environmentWriter.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
-            $"{entry.Step},{weather.WindSpeedMetersPerSecond},{weather.WindDirectionDegrees},{weather.TemperatureCelsius}"));
+            $"{entry.Step},{weather.WindStrength},{weather.WindDirectionDegrees},{weather.ColdStrength}"));
     }
 
     /// <summary>Writes <paramref name="value"/> in the invariant culture without allocating a string.</summary>

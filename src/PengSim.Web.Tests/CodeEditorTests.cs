@@ -8,15 +8,15 @@ namespace PengSim.Web.Tests;
 
 public sealed class CodeEditorTests
 {
-    private const string SouthWindCode = "64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z1F4y0zn7D0";
+    private const string SouthWindCode = "64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z64y0z64";
 
     private readonly ICodeEditor _editor = CreateEditor();
 
     [Theory]
     [InlineData(SouthWindCode)]
-    [InlineData("AyAyAy50y0y1z2z1zAz4y2Ay64y0z2328y0z1F4y0zn7D0")]
-    [InlineData("19y19y19y50y0y1z0z3z1z9y2Ay64y0z2328y0z1F4y0zn7D0")]
-    [InlineData("19y19y19y50y0y0y2Ay64y2z0z1F4z18z3y1z0z1F4z64y3zn7D0zn5DCzA")]
+    [InlineData("AyAyAy50y0y1z2z1zAz4y2Ay64y0z2328y0z64y0z64")]
+    [InlineData("19y19y19y50y0y1z0z3z1z9y2Ay64y0z2328y0z64y0z64")]
+    [InlineData("19y19y19y50y0y0y2Ay64y2z0z1F4z18z3y1z0z64z64y3z64z96zA")]
     public void Decoding_and_encoding_returns_the_same_code(string code)
     {
         Assert.Equal(code, _editor.Encode(_editor.Decode(code)));
@@ -28,8 +28,8 @@ public sealed class CodeEditorTests
         var form = _editor.Decode(SouthWindCode);
 
         Assert.Equal([180m], form.WindDirection.Coefficients);
-        Assert.Equal([5m], form.WindSpeed.Coefficients);
-        Assert.Equal([-20m], form.Temperature.Coefficients);
+        Assert.Equal([1m], form.WindSpeed.Coefficients);
+        Assert.Equal([1m], form.Temperature.Coefficients);
         Assert.Equal([2, 1, 15, 4], form.Hyperparameters);
     }
 
@@ -40,10 +40,25 @@ public sealed class CodeEditorTests
         {
             Steps = 30,
             Hyperparameters = [12, 3, 41],
-            Temperature = new EnvironmentForm(EnvironmentFunctionKind.Constant, [-30.5m]),
+            Temperature = new EnvironmentForm(EnvironmentFunctionKind.Constant, [1.25m]),
         };
 
-        Assert.Equal("64y64y64y1F4y2y1zCz3z29z4y2Ay1Ey0z4650y0z1F4y0znBEA", _editor.Encode(form));
+        Assert.Equal("64y64y64y1F4y2y1zCz3z29z4y2Ay1Ey0z4650y0z64y0z7D", _editor.Encode(form));
+    }
+
+    [Theory]
+    [InlineData(-0.01, 1)]
+    [InlineData(1, -0.01)]
+    [InlineData(2.01, 1)]
+    [InlineData(1, 2.01)]
+    public void Rejects_factors_outside_the_scale(double wind, double cold)
+    {
+        var form = _editor.Decode(SouthWindCode) with
+        {
+            WindSpeed = new EnvironmentForm(EnvironmentFunctionKind.Constant, [(decimal)wind]),
+            Temperature = new EnvironmentForm(EnvironmentFunctionKind.Constant, [(decimal)cold]),
+        };
+        Assert.Throws<ArgumentOutOfRangeException>(() => _editor.Encode(form));
     }
 
     [Fact]

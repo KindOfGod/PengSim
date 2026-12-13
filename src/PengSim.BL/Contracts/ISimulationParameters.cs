@@ -56,14 +56,14 @@ public interface ISimulationParameters
     IEnvironmentFunction WindDirection { get; }
 
     /// <summary>
-    /// Gets the wind speed over the steps, in meters per second.
-    /// <see cref="Validate"/> rejects values outside [0, 120] at any step.
+    /// Gets the wind strength over the steps. Zero disables wind and one is normal.
+    /// <see cref="Validate"/> rejects values outside [0, 2] at any step.
     /// </summary>
     IEnvironmentFunction WindSpeed { get; }
 
     /// <summary>
-    /// Gets the air temperature over the steps, in degrees Celsius.
-    /// <see cref="Validate"/> rejects values outside [-90, 60] at any step.
+    /// Gets the cold strength over the steps. Zero removes cold penalties and one is normal.
+    /// <see cref="Validate"/> rejects values outside [0, 2] at any step.
     /// </summary>
     IEnvironmentFunction Temperature { get; }
 

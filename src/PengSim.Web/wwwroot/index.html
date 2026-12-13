@@ -65,9 +65,10 @@
       <h2><svg viewBox="0 0 24 24"><path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/></svg>Weather</h2>
       <div class="fields conditions">
         <div class="env" data-env="windDirection"><span>Wind direction (°)</span></div>
-        <div class="env" data-env="windSpeed"><span>Wind speed (m/s)</span></div>
-        <div class="env" data-env="temperature"><span>Temperature (°C)</span></div>
+        <div class="env" data-env="windSpeed"><span>Wind strength (0–2)</span></div>
+        <div class="env" data-env="temperature"><span>Cold strength (0–2)</span></div>
       </div>
+      <small>1 = normal · 0 = no wind or no cold penalty · 2 = double exposure penalty</small>
     </section>
   </form>
   <section class="result">

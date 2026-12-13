@@ -22,6 +22,6 @@ internal sealed record ParameterForm(
 
 /// <summary>An environment function as the page edits it.</summary>
 /// <param name="Coefficients">
-/// The coefficients in the kind's order. Values are in the variable's unit, such as 5.25 m/s, and steps are whole.
+/// The coefficients in the kind's order. Values are in the variable's unit, such as a wind factor of 1.25, and steps are whole.
 /// </param>
 internal sealed record EnvironmentForm(EnvironmentFunctionKind Kind, decimal[] Coefficients);

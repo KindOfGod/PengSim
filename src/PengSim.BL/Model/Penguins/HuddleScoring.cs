@@ -15,11 +15,12 @@ internal static class HuddleScoring
     private const int WindParts = FrontParts + 2;
 
     /// <summary>Scale each part by a multiple of all five distances so quarter weights stay exact.</summary>
-    public const int Scale = 60 * FrontParts;
+    private const int RingScale = 60;
+    public const int Scale = RingScale * FrontParts * Weather.NormalHundredths;
 
     /// <summary>Share the full target score and remove the observer's contribution as it vacates its cell.</summary>
-    public static int TargetScore(HuddleHyperparameters weights, ShelterContext context, PenguinPosition cell,
-        ConcurrentDictionary<PenguinPosition, int> scores)
+    public static long TargetScore(HuddleHyperparameters weights, ShelterContext context, PenguinPosition cell,
+        ConcurrentDictionary<PenguinPosition, long> scores)
     {
         var score = scores.GetOrAdd(cell, static (target, state) =>
         {
@@ -33,67 +34,56 @@ internal static class HuddleScoring
             return score;
         }
 
-        var wind = context.Weather.WindSpeedMetersPerSecond > 0
+        var wind = context.Weather.WindHundredths > 0
             ? context.Map.GetRingTriplet(cell, context.Weather.UpwindDirection, (ushort)distance)
             : default;
-        return score - OccupancyDelta(weights, context.Current, wind) * (Scale / FrontParts / distance);
+        return score - OccupancyDelta(weights, context.Weather, context.Current, wind) * (RingScale / distance);
     }
 
     /// <summary>
-    /// Scores a cell over the weighted rings within sight: +w/d for an occupied slot and −w/d for an empty or
-    /// off-map one, with w the neighbor weight, plus ± wind weight/d upwind and a quarter of that on either side. A null observer scores the full target rings.
+    /// Occupied cells give the full reward. Cold and wind multiply only their respective
+    /// exposure penalties. A null observer scores the full rings for the shared target cache.
     /// </summary>
-    public static int FieldScore(HuddleHyperparameters hyperparameters, IHexMap map, PenguinPosition cell, PenguinPosition? observer,
+    public static long FieldScore(HuddleHyperparameters hyperparameters, IHexMap map, PenguinPosition cell, PenguinPosition? observer,
         IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
-        var score = EmptyScore(hyperparameters, weather);
-        var windy = weather.WindSpeedMetersPerSecond > 0;
+        var score = 0L;
+        var windy = weather.WindHundredths > 0 && hyperparameters.WindWeight > 0;
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * Rings];
         for (ushort distance = 1; distance <= Math.Min((int)hyperparameters.SightRange, Rings); distance++)
         {
             var count = map.GetRing(cell, distance, ring);
             var wind = windy ? map.GetRingTriplet(cell, weather.UpwindDirection, distance) : default;
-            var sum = 0;
+            // Start with every slot exposed, including off-map cells.
+            var sum = -6L * distance * FrontParts * hyperparameters.NeighborWeight * weather.ColdHundredths
+                      - (long)WindParts * hyperparameters.WindWeight * weather.WindHundredths;
             foreach (var neighbor in ring[..count])
             {
                 if (neighbor != observer && occupied.Contains(neighbor) &&
                     (observer is null || map.Distance(observer.Value, neighbor) <= hyperparameters.SightRange))
                 {
-                    sum += OccupancyDelta(hyperparameters, neighbor, wind);
+                    sum += OccupancyDelta(hyperparameters, weather, neighbor, wind);
                 }
             }
-            score += sum * (Scale / FrontParts / distance);
+            score += sum * (RingScale / distance);
         }
         return score;
     }
 
-    // Switching from empty to occupied doubles each signed weight, including the quarter-weight flanks.
-    private static int OccupancyDelta(HuddleHyperparameters weights, PenguinPosition bird,
+    // A bird cancels the exposure penalty and adds the unscaled shelter reward.
+    private static long OccupancyDelta(HuddleHyperparameters weights, Weather weather, PenguinPosition bird,
         (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) wind)
     {
-        var delta = 2 * FrontParts * weights.NeighborWeight;
+        var delta = (long)FrontParts * weights.NeighborWeight * (Weather.NormalHundredths + weather.ColdHundredths);
+        var windGain = weights.WindWeight * (Weather.NormalHundredths + weather.WindHundredths);
         if (bird == wind.Front)
         {
-            return delta + 2 * FrontParts * weights.WindWeight;
+            return delta + FrontParts * windGain;
         }
         if (bird == wind.Left || bird == wind.Right)
         {
-            return delta + 2 * weights.WindWeight;
+            return delta + windGain;
         }
         return delta;
-    }
-
-    /// <summary>The score of a cell with no bird in any scored ring, the starting point of <see cref="FieldScore"/>.</summary>
-    private static int EmptyScore(HuddleHyperparameters hyperparameters, Weather weather)
-    {
-        var emptyScore = 0;
-        var depth = Math.Min((int)hyperparameters.SightRange, Rings);
-        var windy = weather.WindSpeedMetersPerSecond > 0;
-        for (var distance = 1; distance <= depth; distance++)
-        {
-            emptyScore -= (6 * distance * FrontParts * hyperparameters.NeighborWeight + (windy ? WindParts * hyperparameters.WindWeight : 0)) *
-                (Scale / FrontParts / distance);
-        }
-        return emptyScore;
     }
 }

@@ -26,6 +26,7 @@ public sealed record RunDescription(string ParameterCode, ISimulationParameters 
             lines.Add($"hyperparameters: {FormatHyperparameters(parameters)}");
         }
 
+        lines.Add("weather: wind and cold factors 0-2, normal 1");
         lines.Add($"seed: {parameters.Seed}");
         lines.Add($"steps: {parameters.SimulatedSteps}");
         lines.Add($"log_interval: {LogInterval}");

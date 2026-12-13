@@ -75,36 +75,36 @@ public sealed class WeatherProviderTests
     }
 
     [Fact]
-    public void Wind_speed_and_temperature_are_passed_through()
+    public void Weather_factors_are_passed_through()
     {
         IWeatherProvider provider = new WeatherProvider(
-            Calm, new ConstantFunction(1225), new ConstantFunction(-3780));
+            Calm, new ConstantFunction(125), new ConstantFunction(80));
 
         var weather = provider.GetWeather(0);
 
-        Assert.Equal(12.25, weather.WindSpeedMetersPerSecond, 1e-9);
-        Assert.Equal(-37.8, weather.TemperatureCelsius, 1e-9);
+        Assert.Equal(1.25, weather.WindStrength, 1e-9);
+        Assert.Equal(0.8, weather.ColdStrength, 1e-9);
     }
 
     [Theory]
-    [InlineData(0, -5)]
-    [InlineData(6, -2)]
-    [InlineData(18, -8)]
-    [InlineData(30, -2)]
-    public void Weather_is_evaluated_at_the_given_step(int step, double expectedCelsius)
+    [InlineData(0, 1)]
+    [InlineData(6, 1.5)]
+    [InlineData(18, 0.5)]
+    [InlineData(30, 1.5)]
+    public void Weather_is_evaluated_at_the_given_step(int step, double expectedCold)
     {
-        IWeatherProvider provider = new WeatherProvider(Calm, Calm, new SineFunction(-500, 300, 24, 0));
+        IWeatherProvider provider = new WeatherProvider(Calm, Calm, new SineFunction(100, 50, 24, 0));
 
         var weather = provider.GetWeather(step);
 
-        Assert.Equal(expectedCelsius, weather.TemperatureCelsius, 1e-9);
+        Assert.Equal(expectedCold, weather.ColdStrength, 1e-9);
     }
 
     [Fact]
     public void The_same_step_always_returns_the_same_weather()
     {
         IWeatherProvider provider = new WeatherProvider(
-            new LinearFunction(0, 36000, 7), new SineFunction(1000, 500, 13, 3), new StepFunction(-500, -2000, 100));
+            new LinearFunction(0, 36000, 7), new SineFunction(100, 50, 13, 3), new StepFunction(50, 200, 100));
 
         Assert.Equal(provider.GetWeather(123), provider.GetWeather(123));
     }

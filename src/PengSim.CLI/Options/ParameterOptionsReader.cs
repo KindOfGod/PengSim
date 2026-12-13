@@ -8,7 +8,7 @@ namespace PengSim.CLI.Options;
 
 /// <inheritdoc />
 /// <param name="codec">Decodes the codes given with <c>--code</c>.</param>
-/// <param name="environmentSpec">Reads the wind and temperature functions.</param>
+/// <param name="environmentSpec">Reads the wind and cold functions.</param>
 /// <param name="kindOption">Reads the kind and its hyperparameter overrides from <c>--kind</c>.</param>
 internal sealed class ParameterOptionsReader(
     ISimulationParametersCodec codec, IEnvironmentFunctionSpec environmentSpec, IKindOption kindOption)
@@ -29,9 +29,9 @@ internal sealed class ParameterOptionsReader(
             Hyperparameters = selection.ApplyTo(HuddleHyperparameters.Default),
             Seed = arguments.GetOptionalNumber<ushort>("seed") ?? (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = arguments.GetRequiredNumber<int>("steps"),
-            WindDirection = ReadEnvironment(arguments, "wind-direction"),
-            WindSpeed = ReadEnvironment(arguments, "wind-speed"),
-            Temperature = ReadEnvironment(arguments, "temperature"),
+            WindDirection = environmentSpec.Parse("wind-direction", arguments.GetRequired("wind-direction")),
+            WindSpeed = ReadFactor(arguments, "wind-speed"),
+            Temperature = ReadFactor(arguments, "temperature"),
         };
         return Validated(parameters);
     }
@@ -66,9 +66,9 @@ internal sealed class ParameterOptionsReader(
         }
     }
 
-    private IEnvironmentFunction ReadEnvironment(ICommandLineArguments arguments, string name)
+    private IEnvironmentFunction ReadFactor(ICommandLineArguments arguments, string name)
     {
-        return environmentSpec.Parse(name, arguments.GetRequired(name));
+        return environmentSpec.Parse(name, arguments.GetOptional(name) ?? "constant:1");
     }
 
     private static ISimulationParameters WithHyperparameters(ISimulationParameters parameters, HuddleHyperparameters hyperparameters)

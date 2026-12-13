@@ -19,7 +19,7 @@ internal interface IEnvironmentFunctionForm
 
     /// <summary>
     /// Returns a one-line summary of <paramref name="function"/> for the answers shown in the form,
-    /// such as "Temperature: sine, middle -5.00 °C, swing 3.00 °C, period 24 steps, shift 0 steps".
+    /// such as "Cold strength: sine, middle 1.00 x, swing 0.50 x, period 24 steps, shift 0 steps".
     /// </summary>
     string Describe(EnvironmentQuantity quantity, IEnvironmentFunction function);
 }

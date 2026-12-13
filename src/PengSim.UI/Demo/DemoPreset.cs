@@ -12,7 +12,6 @@ internal static class DemoPreset
     private const ushort HexSideLength = 100;
     private const ushort PenguinCount = 500;
     private const ushort IterationCount = 1_000;
-    private const int TemperatureHundredths = -2000;
 
     /// <summary>The display name of the demo run.</summary>
     public const string Name = "Penguin demo";
@@ -30,7 +29,5 @@ internal static class DemoPreset
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,
         WindDirection = new ConstantFunction(18000),
-        WindSpeed = new ConstantFunction(500),
-        Temperature = new ConstantFunction(TemperatureHundredths),
     };
 }

@@ -18,7 +18,7 @@ public sealed class HuddleTests(ITestOutputHelper output)
     public void Birds_form_groups_and_replay_every_parallel_step(ushort seed)
     {
         ISimulationParametersCodec codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
-        var code = $"19y19y19y50y0y1y{seed:X}y64y0z2328y0z1F4y0zn7D0";
+        var code = $"19y19y19y50y0y1y{seed:X}y64y0z2328y0z64y0z64";
         using var first = new SimulationEngine(codec, new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());
         using var replay = new SimulationEngine(codec, new PenguinFactory(), new PenguinDistributionFactory(), new LoggerFactory());
         first.CreateSimulation(code, LoggingKind.None, 1).Exec();

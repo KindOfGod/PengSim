@@ -67,6 +67,32 @@ function renderHyperparameters(values) {
   box.querySelectorAll("input").forEach(input => input.min = 0);
 }
 
+function factorScale(key, slider) {
+  const scale = document.createElement("div");
+  scale.className = "factor-scale";
+  scale.id = key + "-scale";
+  slider.setAttribute("aria-describedby", scale.id);
+
+  const ticks = document.createElement("div");
+  ticks.className = "ticks";
+  ticks.setAttribute("aria-hidden", "true");
+  const intervals = Math.round((slider.max - slider.min) / slider.step);
+  for (let index = 0; index <= intervals; index++) {
+    ticks.append(document.createElement("i"));
+  }
+
+  const labels = document.createElement("div");
+  labels.className = "scale-labels";
+  const ends = key === "windSpeed" ? ["Calm", "Storm"] : ["Comfortable", "Extremely cold"];
+  for (const text of [ends[0], "Normal", ends[1]]) {
+    const label = document.createElement("div");
+    label.textContent = text;
+    labels.append(label);
+  }
+  scale.append(ticks, labels);
+  return scale;
+}
+
 function renderEnvironment(key, environment) {
   const box = document.querySelector(`[data-env=${key}]`);
   const select = document.createElement("select");
@@ -76,20 +102,44 @@ function renderEnvironment(key, environment) {
   const kind = schema.environmentKinds.find(item => item.name === environment.kind);
   const inputs = kind.coefficients.map((info, index) =>
     numberInput(info.label, environment.coefficients[index] ?? 0, info.isValue ? 0.01 : 1));
+  const isFactor = key !== "windDirection";
+  const controls = [box.firstElementChild, select, ...inputs];
+  if (isFactor && kind.name === "Constant") {
+    const value = inputs[0].querySelector("input");
+    value.min = 0;
+    value.max = 2;
+    value.required = true;
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = value.min;
+    slider.max = value.max;
+    slider.step = "0.1";
+    slider.value = value.value;
+    slider.setAttribute("aria-label", box.firstElementChild.textContent);
+    slider.addEventListener("input", () => value.value = slider.value);
+    value.addEventListener("input", () => slider.value = value.value);
+    controls.push(slider, factorScale(key, slider));
+  }
   select.addEventListener("change", () => {
     const next = schema.environmentKinds.find(item => item.name === select.value);
-    renderEnvironment(key, { kind: select.value, coefficients: next.coefficients.map(() => 0) });
+    const defaults = next.coefficients.map((info, index) => {
+      if (info.isValue) {
+        return isFactor && (index === 0 || next.name === "Step") ? 1 : 0;
+      }
+      return info.label === "shift steps" ? 0 : 10;
+    });
+    renderEnvironment(key, { kind: select.value, coefficients: defaults });
     box.querySelector("select").focus();
     scheduleEncode();
   });
-  box.replaceChildren(box.firstElementChild, select, ...inputs);
+  box.replaceChildren(...controls);
 }
 
 function readEnvironment(key) {
   const box = document.querySelector(`[data-env=${key}]`);
   return {
     kind: box.querySelector("select").value,
-    coefficients: [...box.querySelectorAll("input")].map(input => Number(input.value)),
+    coefficients: [...box.querySelectorAll("input[type=number]")].map(input => Number(input.value)),
   };
 }
 
@@ -143,6 +193,10 @@ function scheduleEncode() {
   const edit = beginEdit();
   encodeTimer = setTimeout(async () => {
     try {
+      if (!form.checkValidity()) {
+        $("#error").textContent = "Check the highlighted values before copying the code.";
+        return;
+      }
       const result = await post("/api/encode", read());
       if (edit === revision) {
         showCode(result.code);
@@ -204,7 +258,7 @@ async function start() {
   $("#input").addEventListener("keydown", event => event.key === "Enter" && load());
   $("#copy").addEventListener("click", copyCode);
   const fromUrl = new URLSearchParams(location.search).get("code");
-  $("#input").value = fromUrl ?? "64y64y64y1F4y2y1z2z1zFz4y3039y2710y0z6978y0z78Ay0zn91A";
+  $("#input").value = fromUrl ?? "64y64y64y1F4y2y1z2z1zFz4y3039y2710y0z6978y0z64y0z64";
   await load();
 }
 

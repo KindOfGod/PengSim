@@ -25,6 +25,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private static readonly IReadOnlyList<string> Columns =
         Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
+    private readonly Dictionary<PenguinPosition, int> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
     private ConcurrentDictionary<PenguinPosition, int>? _targetScores;
     private long _wellbeing;
@@ -336,7 +337,8 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     {
         var (map, _, current, occupied, _, _) = context;
         var scores = _targetScores ?? throw new InvalidOperationException("Prepare moves before planning.");
-        var targets = new Dictionary<PenguinPosition, int>();
+        var targets = _candidateScores;
+        targets.Clear();
         Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
         foreach (var member in visibleBirds)
         {

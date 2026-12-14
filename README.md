@@ -92,84 +92,25 @@ There are two penguin kinds:
 
 ## Huddle penguin equations
 
-**Notation.**
+The hyperparameters are the neighbor weight $X$, the wind weight $Y$, the sight range $Z$, and the forecast $H$ in steps. The environment factors are wind $W$ and cold $K$, each from 0 to 2, where 1 is normal.
 
-- Hyperparameters: neighbor weight $X$, wind weight $Y$, sight range $s$, forecast steps $T$.
-- $D = \min(s, 5)$ is the number of scored rings.
-- $p$ is the penguin's cell and $H$ its wellbeing.
-- $R_d(c)$ is the ring of $6d$ slots at distance $d$ around cell $c$. Slots off the map count as empty.
-- $f_d(c)$ is the slot $d$ steps upwind of $c$. $l_d(c)$ and $r_d(c)$ are its two neighbors on the same ring. Their weights are $\omega_f = 1$ and $\omega_l = \omega_r = \tfrac14$.
-- $o_p(n) = 1$ if another penguin stands on $n$ within distance $s$ of $p$, and $0$ otherwise.
-- $[\cdot]$ is 1 when its condition holds and 0 otherwise.
-
-**Field score.** This is the shelter of cell $c$ as the penguin at $p$ sees it. An occupied slot earns $+X/d$ and an empty one costs $-XK/d$. The upwind slots add the same with $Y$ and $W$:
+**Field score.** For each ring $d$ around a cell, $B_d$ and $E_d$ count the occupied and empty slots, and $S_d$ and $U_d$ count the sheltered and open upwind slots. The upwind slots are the slot straight upwind, weighted 1, and its two flanks, weighted ¼ each. A slot off the map counts as empty.
 
 $$
-F_p(c) = \sum_{d=1}^{D} \frac{1}{d}\left[\sum_{n \in R_d(c)} \Big(X\,o_p(n) - XK\,\big(1 - o_p(n)\big)\Big) + [W>0]\sum_{u \in \{f,l,r\}} \omega_u \Big(Y\,o_p(u_d) - YW\,\big(1 - o_p(u_d)\big)\Big)\right]
+F = \sum_{d=1}^{\min(5,\,Z)} \frac{X\,(B_d - K E_d) + [W>0]\; Y\,(S_d - W U_d)}{d}
 $$
 
-**Wellbeing.** It starts at zero and adds the score of the cell occupied after each move. The logs record $F$ as `field_score` and $H$ as `wellbeing`.
+**Wellbeing.** It starts at zero and adds the score of the cell the penguin stands on after each step:
 
 $$
-H_0 = 0, \qquad H_{t+1} = H_t + F_{p_{t+1}}(p_{t+1})
+WB_0 = 0, \qquad WB_{t+1} = WB_t + F
 $$
 
-**Forecast.** A score $v$ *sustains* the penguin if staying $T$ steps on such a field keeps its wellbeing positive:
+**The four movement rules**, checked in this order:
 
-$$
-\mathrm{ok}(v) \iff H + T\,v > 0
-$$
-
-Let $N$ be the free neighbors of $p$, in the penguin's seeded direction order, which is reshuffled every step. The penguin checks the stages in order. Each stage returns a list of preferred cells, and every list ends with $p$.
-
-**1 · Local.** The penguin stays if $\mathrm{ok}(F_p(p))$ holds or $N = \varnothing$. Otherwise, if
-
-$$
-N^{+} = \{\, n \in N : \mathrm{ok}(F_p(n)) \,\}
-$$
-
-is not empty, the list is $N^{+}$ sorted by $F_p(n)$ in descending order.
-
-**Edge step**, used by stages 2 and 3. The penguin is in a crowd if at least 8 other penguins stand within $\min(2, s)$ steps. Let $C$ be the occupied neighbors of $p$ that touch another penguin besides $p$. With $\Delta = n - p$, the downwind progress of a step is
-
-$$
-\pi(n) = -\left[\Delta_Q \sin\theta + \Delta_R\left(\tfrac{\sqrt3}{2}\cos\theta - \tfrac12\sin\theta\right)\right]
-$$
-
-If $W > 0$ and the penguin is in a crowd, the edge step is
-
-$$
-e = \arg\max \{\, \pi(n) : n \in N,\ \pi(n) > 0,\ \exists\, m \in C : \mathrm{dist}(n, m) = 1 \,\}
-$$
-
-Otherwise there is no edge step.
-
-**2 · Shelter.** This stage applies only if $X > 0$, or if $Y > 0$ and $W > 0$. The penguin is *gathering* ($g$) when it has no edge step.
-
-The targets are the free cells $c$ with $\mathrm{dist}(p, c) \le s$ next to a penguin within sight of $p$. That penguin must have a neighbor within sight of $p$ unless $g$ holds.
-
-Each target is scored with all penguins counted, $F_\varnothing$, minus the contribution of $p$, since $p$ leaves its cell. Here $d_c = \mathrm{dist}(p, c)$, and $\omega_p$ is $p$'s upwind weight on ring $d_c$ of $c$, or 0 if $p$ is not an upwind slot of $c$:
-
-$$
-\tilde F(c) = F_\varnothing(c) - [d_c \le D]\,\frac{1}{d_c}\Big(X(1+K) + [W>0]\,\omega_p\,Y(1+W)\Big)
-$$
-
-Leeward cells get a bonus when more penguins stand upwind than downwind of them. With $\mathrm{cov}_d(c) = o(f_d) + \tfrac14\big(o(l_d) + o(r_d)\big)$, measured upwind (↑) and downwind (↓):
-
-$$
-L(c) = [W>0]\; Y \max\!\left(0,\ \sum_{d=1}^{D} \frac{\mathrm{cov}^{\uparrow}_d(c) - \mathrm{cov}^{\downarrow}_d(c)}{d}\right)
-$$
-
-A target is eligible if $\tilde F(c) > F_p(p)$ and, unless $g$ holds, $\mathrm{ok}(\tilde F(c))$. The chosen target $c^\ast$ minimizes this tuple in lexicographic order:
-
-$$
-\Big(\, [\neg\,\mathrm{ok}(\tilde F(c))],\ -\big(\tilde F(c) + L(c)\big),\ \mathrm{dist}(p, c),\ c_Q,\ c_R \,\Big)
-$$
-
-The penguin steps to the free neighbor $n \in N$ with the smallest Euclidean distance $\lVert n - c^\ast \rVert$, so the list is $[n, p]$.
-
-**3 · Edge following.** If an edge step $e$ exists, the list is $[e, p]$.
-
-**4 · Exploring.** Otherwise, the list is $N$ in seeded order, followed by $p$.
+1. **Check locally.** If $WB_t + H \cdot F > 0$, the penguin stays. Otherwise it moves to the free neighbor with the highest $F$ among those that pass the same test.
+2. **Look for shelter within sight.** It picks a better free cell within $Z$ steps next to other penguins and takes one step toward it. Targets that pass the forecast test come first. Among those, the highest $F$ plus leeward shelter wins, then the shortest distance.
+3. **Follow the huddle edge.** With wind and at least 8 penguins within two steps, it keeps contact with the same edge bird and takes the free step that moves furthest downwind: the largest $p(s) = \Delta r(s) \cdot \hat w > 0$.
+4. **Explore at random.** Otherwise it takes the first free neighbor in a random order. If every neighbor is occupied, it stays.
 
 ![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)

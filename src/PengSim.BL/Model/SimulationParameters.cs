@@ -1,5 +1,6 @@
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Distributions;
+using PengSim.BL.Model.Environment;
 using PengSim.BL.Model.Penguins;
 
 namespace PengSim.BL.Model;
@@ -7,18 +8,6 @@ namespace PengSim.BL.Model;
 /// <summary>Immutable simulation parameters, entered in the UI or decoded from a parameter code.</summary>
 public sealed record SimulationParameters : ISimulationParameters
 {
-    /// <summary>The lowest accepted temperature. The coldest temperature ever measured is -89.2 °C, in Antarctica.</summary>
-    private const double MinTemperatureCelsius = -90;
-
-    /// <summary>The highest accepted temperature.</summary>
-    private const double MaxTemperatureCelsius = 60;
-
-    /// <summary>The lowest accepted wind speed. Negative speeds are rejected rather than clamped.</summary>
-    private const double MinWindSpeedMetersPerSecond = 0;
-
-    /// <summary>The highest accepted wind speed, 432 km/h, above the strongest Antarctic katabatic winds.</summary>
-    private const double MaxWindSpeedMetersPerSecond = 120;
-
     /// <inheritdoc />
     public required ushort SideA { get; init; }
 
@@ -38,6 +27,9 @@ public sealed record SimulationParameters : ISimulationParameters
     public required PenguinKind PenguinKind { get; init; }
 
     /// <inheritdoc />
+    public HuddleHyperparameters Hyperparameters { get; init; } = HuddleHyperparameters.Default;
+
+    /// <inheritdoc />
     public ushort Seed { get; init; }
 
     /// <inheritdoc />
@@ -47,14 +39,14 @@ public sealed record SimulationParameters : ISimulationParameters
     public required IEnvironmentFunction WindDirection { get; init; }
 
     /// <inheritdoc />
-    public required IEnvironmentFunction WindSpeed { get; init; }
+    public IEnvironmentFunction WindSpeed { get; init; } = new ConstantFunction(Weather.NormalHundredths);
 
     /// <inheritdoc />
-    public required IEnvironmentFunction Temperature { get; init; }
+    public IEnvironmentFunction Temperature { get; init; } = new ConstantFunction(Weather.NormalHundredths);
 
     /// <inheritdoc />
     /// <remarks>
-    /// The side lengths are checked by creating the <see cref="HexMap"/>. Wind speed and temperature are
+    /// The side lengths are checked by creating the <see cref="HexMap"/>. Wind and cold multipliers are
     /// evaluated at every step, so any function kind is checked by the values it actually produces.
     /// Wind direction has no range because it is wrapped into [0, 360).
     /// </remarks>
@@ -70,16 +62,29 @@ public sealed record SimulationParameters : ISimulationParameters
                 nameof(PenguinDistribution), PenguinDistribution, "Unknown distribution.");
         }
 
+        if (PenguinDistribution == PenguinDistribution.CenteredUniform &&
+            PenguinPopulation > CenteredUniformDistribution.CreateRegion(mapWithValidSides).CellCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(PenguinPopulation), "The population must fit in the central hexagon.");
+        }
+
         if (!Enum.IsDefined(PenguinKind))
         {
             throw new ArgumentOutOfRangeException(nameof(PenguinKind), PenguinKind, "Unknown penguin kind.");
         }
 
+        ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.SightRange);
+        ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.ForecastSteps);
+        if (!PenguinKind.UsesHyperparameters() && Hyperparameters != HuddleHyperparameters.Default)
+        {
+            throw new ArgumentException("Custom hyperparameters require a huddle kind.", nameof(Hyperparameters));
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SimulatedSteps, ISimulationParameters.MaxSimulatedSteps);
 
-        ThrowIfOutOfRange(WindSpeed, MinWindSpeedMetersPerSecond, MaxWindSpeedMetersPerSecond, nameof(WindSpeed));
-        ThrowIfOutOfRange(Temperature, MinTemperatureCelsius, MaxTemperatureCelsius, nameof(Temperature));
+        ThrowIfOutOfRange(WindSpeed, 0, Weather.MaximumStrength, nameof(WindSpeed));
+        ThrowIfOutOfRange(Temperature, 0, Weather.MaximumStrength, nameof(Temperature));
     }
 
     /// <summary>
@@ -91,7 +96,7 @@ public sealed record SimulationParameters : ISimulationParameters
         for (var step = 0; step <= SimulatedSteps; step++)
         {
             var value = function.Evaluate(step);
-            if (value < min || value > max)
+            if (!double.IsFinite(value) || value < min || value > max)
             {
                 throw new ArgumentOutOfRangeException(
                     name, value, $"At step {step}, the value must be between {min} and {max}.");

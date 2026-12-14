@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model.Environment;
@@ -26,6 +27,9 @@ internal sealed class Simulation : ISimulation
     /// <summary>The penguin IDs in the order they move in the current step, reshuffled before each step.</summary>
     private readonly ushort[] _moveOrder;
 
+    /// <summary>Each penguin overwrites its own slot before conflict resolution reads the rankings.</summary>
+    private readonly DesiredMoves[] _preferences;
+
     /// <summary>Draws the start cells of this run's penguins from <see cref="_random"/>.</summary>
     private readonly IPenguinDistribution _distribution;
 
@@ -50,6 +54,10 @@ internal sealed class Simulation : ISimulation
     /// <summary>The recorded frames, starting with the initial placement.</summary>
     private readonly List<ISimulationStep> _frames = [];
 
+    private readonly IPreparedPenguin[] _preparedPenguins;
+
+    private readonly IWellbeingPenguin[] _wellbeingPenguins;
+
     /// <inheritdoc />
     public IReadOnlyList<ISimulationStep> Frames { get; }
 
@@ -65,7 +73,8 @@ internal sealed class Simulation : ISimulation
     /// <summary>
     /// Places penguins of the parameters' kind, created by <paramref name="penguinFactory"/>, on cells drawn from
     /// <paramref name="distribution"/>, as frame zero. Then creates the run's logger of
-    /// <paramref name="loggingKind"/> through <paramref name="loggerFactory"/> and logs frame zero as step 0.
+    /// <paramref name="loggingKind"/> through <paramref name="loggerFactory"/>, described by
+    /// <paramref name="parameterCode"/>, and logs frame zero as step 0.
     /// Later steps are logged when they are a multiple of <paramref name="logInterval"/> or the last step.
     /// Expects validated parameters, a map of their sides, a random source seeded from their seed that
     /// <paramref name="distribution"/> also draws from, and a <paramref name="logInterval"/> of at least 1.
@@ -78,7 +87,8 @@ internal sealed class Simulation : ISimulation
         IPenguinFactory penguinFactory,
         ISimulationLoggerFactory loggerFactory,
         LoggingKind loggingKind,
-        int logInterval)
+        int logInterval,
+        string parameterCode)
     {
         Parameters = parameters;
         _logInterval = logInterval;
@@ -87,14 +97,18 @@ internal sealed class Simulation : ISimulation
         _random = random;
         _distribution = distribution;
         _moveOrder = new ushort[parameters.PenguinPopulation];
+        _preferences = new DesiredMoves[parameters.PenguinPopulation];
         Weather = new WeatherProvider(parameters.WindDirection, parameters.WindSpeed, parameters.Temperature);
 
         _frames.Add(new SimulationStep(_map, _initialPositions.AsReadOnly()));
         Frames = _frames.AsReadOnly();
         Penguins = new ReadOnlyDictionary<ushort, IPenguin>(_penguins);
         PlacePenguins();
+        _preparedPenguins = _penguins.Values.OfType<IPreparedPenguin>().OrderBy(penguin => penguin.Id).ToArray();
 
-        _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns);
+        _wellbeingPenguins = _preparedPenguins.OfType<IWellbeingPenguin>().ToArray();
+        _logger = loggerFactory.Create(loggingKind, _penguins[1].StateColumns,
+            new RunDescription(parameterCode, parameters, logInterval));
         LogIfDue(0, Weather.GetWeather(0), _frames[0].Positions);
     }
 
@@ -102,8 +116,13 @@ internal sealed class Simulation : ISimulation
     public void Step()
     {
         var state = FreezeStepState();
-        var preferences = PlanDesiredMoves(state.Frame, state.Weather);
-        var positions = ResolveDesiredMoves(state.Frame.Positions, preferences);
+        PlanDesiredMoves(state.Frame, state.Weather);
+        var positions = ResolveDesiredMoves(state.Frame.Positions);
+        Parallel.For(0, _wellbeingPenguins.Length, PlanningOptions, index =>
+        {
+            var bird = _wellbeingPenguins[index];
+            bird.Settle(_map, positions[bird.Id - 1], _occupiedCells, state.Weather);
+        });
         RecordStep(positions, state.Weather);
     }
 
@@ -130,33 +149,32 @@ internal sealed class Simulation : ISimulation
         return (_frames[^1], Weather.GetWeather(_frames.Count));
     }
 
-    private IReadOnlyDictionary<ushort, DesiredMoves> PlanDesiredMoves(ISimulationStep start, Weather weather)
+    private void PlanDesiredMoves(ISimulationStep start, Weather weather)
     {
-        var ranked = new DesiredMoves[start.Positions.Count];
-        Parallel.For(0, ranked.Length, PlanningOptions, index =>
+        if (_preparedPenguins.Length > 0)
         {
-            var id = (ushort)(index + 1);
-            ranked[index] = _penguins[id].GetDesiredMoves(start, weather);
-        });
-
-        var preferences = new Dictionary<ushort, DesiredMoves>(ranked.Length);
-        for (var index = 0; index < ranked.Length; index++)
-        {
-            preferences.Add((ushort)(index + 1), ranked[index]);
+            var targetScores = new ConcurrentDictionary<PenguinPosition, long>();
+            foreach (var penguin in _preparedPenguins)
+            {
+                penguin.PrepareMoves(_occupiedCells, _random, targetScores);
+            }
         }
 
-        return preferences;
+        Parallel.For(0, _preferences.Length, PlanningOptions, index =>
+        {
+            var id = (ushort)(index + 1);
+            _preferences[index] = _penguins[id].GetDesiredMoves(start, weather);
+        });
     }
 
-    private PenguinPosition[] ResolveDesiredMoves(
-        IReadOnlyList<PenguinPosition> previous, IReadOnlyDictionary<ushort, DesiredMoves> preferences)
+    private PenguinPosition[] ResolveDesiredMoves(IReadOnlyList<PenguinPosition> previous)
     {
         var positions = new PenguinPosition[previous.Count];
         _random.Shuffle(_moveOrder);
         foreach (var id in _moveOrder)
         {
             var index = id - 1;
-            positions[index] = ApplyFirstAvailableMove(previous[index], preferences[id]);
+            positions[index] = ApplyFirstAvailableMove(previous[index], _preferences[index]);
         }
 
         return positions;
@@ -220,7 +238,7 @@ internal sealed class Simulation : ISimulation
             }
 
             var id = (ushort)(_penguins.Count + 1);
-            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id);
+            var penguin = _penguinFactory.Create(Parameters.PenguinKind, id, Parameters.Hyperparameters);
             _penguins.Add(id, penguin);
             _initialPositions.Add(position);
             _moveOrder[id - 1] = id;

@@ -8,4 +8,7 @@ public enum PenguinDistribution
 
     /// <summary>Fills the cells closest to (m/2, m/2) first, with m = min(MaxQ, MaxR), without randomness.</summary>
     Cluster,
+
+    /// <summary>Samples uniformly from the central hexagon with half the side lengths, rounded up.</summary>
+    CenteredUniform,
 }

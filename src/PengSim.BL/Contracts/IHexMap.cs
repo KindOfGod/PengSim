@@ -50,8 +50,37 @@ public interface IHexMap
     /// </summary>
     long SquaredEuclideanDistance(PenguinPosition from, PenguinPosition to);
 
+    /// <summary>Returns displacement along a compass bearing, in hex spacings, with north at zero degrees.</summary>
+    double ProjectAlongBearing(PenguinPosition from, PenguinPosition to, double bearingDegrees);
+
     /// <summary>Returns the up to six neighbors of a cell that lie on the map.</summary>
     int GetNeighbors(PenguinPosition position, Span<PenguinPosition> neighbors);
+
+    /// <summary>Returns the cell the given number of steps along a ray, or null beyond the boundary.
+    /// Direction 0 points east and directions 1 through 5 follow counterclockwise.</summary>
+    PenguinPosition? GetCellInDirection(PenguinPosition origin, int direction, ushort steps);
+
+    /// <summary>Returns the cell on the given ray and its two immediate neighbors on the same positive-radius
+    /// ring. Directions follow GetCellInDirection. Each off-map position is independently null.</summary>
+    (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) GetRingTriplet(
+        PenguinPosition origin, int direction, ushort radius);
+
+    /// <summary>Writes the on-map cells exactly radius steps from the origin. Radius must be positive
+    /// and the buffer must have room for six times the radius. Returns the number of cells written.</summary>
+    int GetRing(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells);
+
+    /// <summary>
+    /// Writes every on-map cell at a distance from 1 to <paramref name="radius"/> from the origin, ring by ring
+    /// and nearest first, each ring in the order of <see cref="GetRing"/>. The origin itself is left out. The
+    /// buffer must have room for <see cref="CountCellsInRadius"/> cells. Returns the number of cells written.
+    /// </summary>
+    int GetCellsInRadius(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells);
+
+    /// <summary>
+    /// Returns how many cells lie at a distance from 1 to <paramref name="radius"/> from a cell when the map's edge
+    /// cuts none of them off, which is 3 · radius · (radius + 1).
+    /// </summary>
+    long CountCellsInRadius(ushort radius);
 
     /// <summary>Returns a uniformly random cell on the map, drawn from <paramref name="random"/>.</summary>
     PenguinPosition GetRandomPosition(Random random);

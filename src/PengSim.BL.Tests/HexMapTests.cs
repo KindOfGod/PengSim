@@ -96,6 +96,49 @@ public sealed class HexMapTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new HexMap(1, 1, 0));
     }
 
+    [Theory]
+    [MemberData(nameof(SideCombinations))]
+    public void Cells_in_radius_are_exactly_the_on_map_cells_within_that_distance(ushort a, ushort b, ushort c)
+    {
+        IHexMap map = new HexMap(a, b, c);
+        var cells = AllCells(map);
+        foreach (var origin in cells)
+        {
+            foreach (ushort radius in new ushort[] { 0, 1, 2, 4 })
+            {
+                var buffer = new PenguinPosition[map.CountCellsInRadius(radius)];
+                var found = buffer[..map.GetCellsInRadius(origin, radius, buffer)];
+
+                var expected = cells.Where(cell => cell != origin && map.Distance(origin, cell) <= radius);
+                Assert.Equal(expected.OrderBy(cell => cell.Q).ThenBy(cell => cell.R),
+                    found.OrderBy(cell => cell.Q).ThenBy(cell => cell.R));
+                Assert.Equal(found.Select(cell => map.Distance(origin, cell)).Order(),
+                    found.Select(cell => map.Distance(origin, cell)));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 6)]
+    [InlineData(15, 720)]
+    [InlineData(ushort.MaxValue, 12_884_705_280)]
+    public void Count_of_cells_in_radius_is_three_r_times_r_plus_one(ushort radius, long expected)
+    {
+        IHexMap map = new HexMap(1, 1, 1);
+
+        Assert.Equal(expected, map.CountCellsInRadius(radius));
+    }
+
+    [Fact]
+    public void Cells_in_radius_need_room_for_the_full_count()
+    {
+        IHexMap map = new HexMap(5, 5, 5);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => map.GetCellsInRadius(new PenguinPosition(4, 4), 2, new PenguinPosition[17]));
+    }
+
     private static List<PenguinPosition> AllCells(IHexMap map)
     {
         var cells = new List<PenguinPosition>();

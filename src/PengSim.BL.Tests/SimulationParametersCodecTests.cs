@@ -25,8 +25,8 @@ public sealed class SimulationParametersCodecTests
         Seed = 42,
         SimulatedSteps = 7,
         WindDirection = new ConstantFunction(27150),
-        WindSpeed = new ConstantFunction(1225),
-        Temperature = new ConstantFunction(-3780),
+        WindSpeed = new ConstantFunction(125),
+        Temperature = new ConstantFunction(80),
     };
 
     private readonly ISimulationParametersCodec _codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
@@ -34,6 +34,7 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<SimulationParameters> Parameters =>
     [
         ValidParameters,
+        ValidParameters with { PenguinKind = PenguinKind.Huddle, Hyperparameters = new HuddleHyperparameters(0, 17, 8, 7) },
         new SimulationParameters
         {
             SideA = 125,
@@ -46,7 +47,7 @@ public sealed class SimulationParametersCodecTests
             SimulatedSteps = 1_000,
             WindDirection = new ConstantFunction(0),
             WindSpeed = new ConstantFunction(0),
-            Temperature = new ConstantFunction(-2000),
+            Temperature = new ConstantFunction(100),
         },
         ValidParameters with
         {
@@ -60,13 +61,13 @@ public sealed class SimulationParametersCodecTests
         ValidParameters with
         {
             WindDirection = new LinearFunction(-9000, 36000, 5),
-            WindSpeed = new StepFunction(500, 2500, 3),
-            Temperature = new SineFunction(-500, 300, 24, 0),
+            WindSpeed = new StepFunction(100, 200, 3),
+            Temperature = new SineFunction(100, 50, 24, 0),
         },
         ValidParameters with
         {
-            WindSpeed = new SineFunction(1000, -1000, 4, 2),
-            Temperature = new StepFunction(0, -9000, 0),
+            WindSpeed = new SineFunction(100, -100, 4, 2),
+            Temperature = new StepFunction(0, 200, 0),
         },
         ValidParameters with { WindDirection = new ConstantFunction(int.MinValue) },
         ValidParameters with { WindDirection = new ConstantFunction(int.MaxValue) },
@@ -75,12 +76,12 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<IEnvironmentFunction, string> EncodedTemperatures => new()
     {
         { new ConstantFunction(0), "0" },
-        { new ConstantFunction(500), "0z1F4" },
-        { new ConstantFunction(-500), "0zn1F4" },
-        { new LinearFunction(-1000, 300, 500), "1zn3E8z12Cz1F4" },
-        { new SineFunction(-500, 300, 24, 0), "2zn1F4z12Cz18" },
-        { new SineFunction(0, 300, 24, 6), "2z0z12Cz18z6" },
-        { new StepFunction(500, 2500, 0), "3z1F4z9C4" },
+        { new ConstantFunction(100), "0z64" },
+        { new ConstantFunction(200), "0zC8" },
+        { new LinearFunction(100, -50, 500), "1z64zn32z1F4" },
+        { new SineFunction(100, 50, 24, 0), "2z64z32z18" },
+        { new SineFunction(100, 100, 24, 6), "2z64z64z18z6" },
+        { new StepFunction(100, 200, 0), "3z64zC8" },
     };
 
     [Theory]
@@ -123,12 +124,12 @@ public sealed class SimulationParametersCodecTests
     [Fact]
     public void Decode_fills_omitted_trailing_coefficients_with_zero()
     {
-        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "2zn1F4z12Cz18");
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "2z64z32z18");
 
         var temperature = _codec.Decode(code).Temperature;
 
         Assert.Equal(EnvironmentFunctionKind.Sine, temperature.Kind);
-        Assert.Equal([-500, 300, 24, 0], temperature.Coefficients);
+        Assert.Equal([100, 50, 24, 0], temperature.Coefficients);
     }
 
     [Theory]
@@ -198,6 +199,59 @@ public sealed class SimulationParametersCodecTests
     }
 
     [Theory]
+    [InlineData(PenguinKind.CenterApproaching, false, "0")]
+    [InlineData(PenguinKind.Huddle, false, "1z2z1zFz4")]
+    [InlineData(PenguinKind.Huddle, true, "1zCz3z29z4")]
+    public void Encode_writes_the_kind_and_all_of_its_hyperparameters_into_one_segment(PenguinKind kind, bool custom,
+        string expected)
+    {
+        var hyperparameters = custom ? new HuddleHyperparameters(12, 3, 41, 4) : HuddleHyperparameters.Default;
+        var code = _codec.Encode(ValidParameters with { PenguinKind = kind, Hyperparameters = hyperparameters });
+
+        Assert.Equal(expected, code.Split(Delimiter)[PenguinKindSegment]);
+        Assert.Equal(11, code.Split(Delimiter).Length);
+    }
+
+    [Theory]
+    [InlineData("1", 2, 1, 15, 4)]
+    [InlineData("1z5", 5, 1, 15, 4)]
+    [InlineData("1z5z0zC", 5, 0, 12, 4)]
+    [InlineData("1z0z2", 0, 2, 15, 4)]
+    [InlineData("1z1z1z1z2", 1, 1, 1, 2)]
+    public void Decode_takes_the_kind_defaults_for_missing_trailing_hyperparameters(
+        string segment, int neighbor, int wind, int sight, int forecast)
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, segment);
+
+        var expected = new HuddleHyperparameters((ushort)neighbor, (ushort)wind, (ushort)sight, (ushort)forecast);
+        Assert.Equal(expected, _codec.Decode(code).Hyperparameters);
+    }
+
+    [Theory]
+    [InlineData("0z1")]
+    [InlineData("1z1z1z1z1z1")]
+    [InlineData("1z1z1z0")]
+    [InlineData("1z1z1z1z0")]
+    [InlineData("2")]
+    [InlineData("B")]
+    public void Decode_rejects_hyperparameters_the_kind_does_not_take_or_accept(string segment)
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, segment);
+
+        Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
+    }
+
+    [Theory]
+    [InlineData("1z")]
+    [InlineData("1zG")]
+    public void Decode_rejects_a_hyperparameter_that_is_not_hex(string segment)
+    {
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), PenguinKindSegment, segment);
+
+        Assert.Throws<FormatException>(() => _codec.Decode(code));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("0z")]
     [InlineData("0zn")]
@@ -241,7 +295,7 @@ public sealed class SimulationParametersCodecTests
     [Fact]
     public void Decode_rejects_a_temperature_outside_its_range()
     {
-        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "0z1771");
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "0zC9");
 
         Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
     }

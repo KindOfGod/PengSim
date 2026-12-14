@@ -83,6 +83,15 @@ public sealed class HexMap : IHexMap
     }
 
     /// <inheritdoc />
+    public double ProjectAlongBearing(PenguinPosition from, PenguinPosition to, double bearingDegrees)
+    {
+        var (sin, cos) = Math.SinCos(bearingDegrees * Math.PI / 180);
+        var deltaQ = to.Q - from.Q;
+        var deltaR = to.R - from.R;
+        return deltaQ * sin + deltaR * (Math.Sqrt(3) / 2 * cos - sin / 2);
+    }
+
+    /// <inheritdoc />
     public int GetNeighbors(PenguinPosition position, Span<PenguinPosition> neighbors)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(neighbors.Length, 6, nameof(neighbors));
@@ -100,6 +109,77 @@ public sealed class HexMap : IHexMap
         }
 
         return count;
+    }
+
+    /// <inheritdoc />
+    public PenguinPosition? GetCellInDirection(PenguinPosition origin, int direction, ushort steps)
+    {
+        var (dq, dr) = NeighborOffsets[direction];
+        var q = origin.Q + steps * dq;
+        var r = origin.R + steps * dr;
+        return Contains(q, r) ? new PenguinPosition((ushort)q, (ushort)r) : null;
+    }
+
+    /// <inheritdoc />
+    public (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) GetRingTriplet(
+        PenguinPosition origin, int direction, ushort radius)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(radius);
+        var (dq, dr) = NeighborOffsets[direction];
+        var q = origin.Q + (radius - 1) * dq;
+        var r = origin.R + (radius - 1) * dr;
+
+        PenguinPosition? Step(int index)
+        {
+            var (stepQ, stepR) = NeighborOffsets[index];
+            var nextQ = q + stepQ;
+            var nextR = r + stepR;
+            return Contains(nextQ, nextR) ? new PenguinPosition((ushort)nextQ, (ushort)nextR) : null;
+        }
+
+        return (Step(direction), Step((direction + 1) % 6), Step((direction + 5) % 6));
+    }
+
+    /// <inheritdoc />
+    public int GetRing(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(radius);
+        ArgumentOutOfRangeException.ThrowIfLessThan(cells.Length, 6 * radius);
+        // Start at the southwest corner, then trace the six edges in neighbor order.
+        var q = origin.Q - radius;
+        var r = origin.R - radius;
+        var count = 0;
+        foreach (var (dq, dr) in NeighborOffsets)
+        {
+            for (var step = 0; step < radius; step++)
+            {
+                if (Contains(q, r))
+                {
+                    cells[count++] = new PenguinPosition((ushort)q, (ushort)r);
+                }
+                q += dq;
+                r += dr;
+            }
+        }
+        return count;
+    }
+
+    /// <inheritdoc />
+    public int GetCellsInRadius(PenguinPosition origin, ushort radius, Span<PenguinPosition> cells)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(cells.Length, CountCellsInRadius(radius));
+        var count = 0;
+        for (var distance = 1; distance <= radius; distance++)
+        {
+            count += GetRing(origin, (ushort)distance, cells[count..]);
+        }
+        return count;
+    }
+
+    /// <inheritdoc />
+    public long CountCellsInRadius(ushort radius)
+    {
+        return 3L * radius * (radius + 1);
     }
 
     /// <inheritdoc />

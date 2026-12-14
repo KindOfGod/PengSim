@@ -432,3 +432,114 @@ The recording phase passes the resolved position snapshot and the frozen weather
 ## Tracking penguin 1 in playback
 
 Each selected frame supplies the first ID-ordered position to both map panels. At each panel's zoom level the renderer projects it into the same bucket as the population count and draws a light-green 1 above the density and camera overlays. The digit also identifies the penguin in plain terminal output.
+
+## Minimal huddle experiment
+
+Kind 2 uses an abstract score to study group formation. Each visible bird contributes X/d at hex distance d from a candidate cell, plus Y/d on the exact upwind ray when wind is present. Both contributions stop after ring five. Visibility is measured from the deciding bird's starting cell and excludes itself. Integer comparisons use a common denominator of 60. Defaults are X=2, Y=1 and Z=10 hex steps. Temperature has no role in this rule.
+
+Each bird ranks staying and the initially vacant neighboring cells. It stays on a tied local maximum. When every score is zero it approaches the nearest visible bird (lowest ID breaks ties), or explores a random direction if alone. Before each parallel planning phase, kind 2 shuffles six headings per bird in ascending ID order using the simulation RNG. The shuffled headings resolve equal movement choices. The serial move-order shuffle and collision resolution follow planning. Existing center-demo codes retain their original draw sequence.
+
+MinimalHuddle codes append three required hex segments X, Y and Z. The built-in demo now runs this rule with wind at 5 m/s.
+
+## Accumulated wellbeing and shelter search
+
+Kind 3 introduces signed exposure to give birds a reason to leave a locally stable huddle. Five ring weights decay as 1/d with the same magnitude for occupied and empty slots. Off-map slots are exposed. A bird perceives other birds within Z hexes from its start. Each bird first checks staying and then its free neighbors. A local field qualifies if the forecast W + H × F is strictly positive. It stays if possible, otherwise it takes the highest-scoring qualifying neighbor. If none qualifies it searches for free fields adjacent to a visible group of at least two neighboring other birds. It considers paths of up to Z steps, preferring the nearest qualifying group field and otherwise the nearest group field strictly better than its best local option. The first step may be colder. With no reachable improvement it explores a random free direction. An entirely blocked bird stays. A collision on the chosen shelter route leaves it in place until the next planning phase.
+
+After collision resolution, each bird accumulates exactly one final score in parallel. Step zero starts at zero. Fixed-point units of 1/60 preserve all ring fractions, with a 64-bit accumulator. Logs include the balance, field score and planned stage. Position history is unchanged. The run shuffles headings in ID order, then shuffles move order as before. Codes for kinds 0 and 2 retain their behavior. New kind 3 codes carry X, Y, Z and H. The demo uses kind 3.
+
+## Persistent group target experiment
+
+Kind 4 (PersistentHuddle) remembers the chosen group-edge cell between consecutive stage-two decisions. It checks the group's presence, vacancy, visibility, a free route of at most Z steps and improvement over the bird's current field before committing to the next step. Local wellbeing decisions take priority. Losing a target triggers the original group search in the same turn. Only the destination is retained and each turn uses the current occupancy to route around other birds. This uses no additional random draws. Kind 3 preserves the previous rule and its replay codes for paired comparisons.
+
+Open question for the next experiment: how should a bird on the windward edge find shelter when the huddle blocks its view of the leeward side? Currently perception uses hex distance Z. Occupied cells block movement, while group detection and field evaluation can use birds beyond those cells within Z.
+
+## Direct group approach experiment
+
+Kind 5 separates the expected value of a visible group-edge field from the ability to reach it. A new target must improve on the current cell. Highest field score wins, then shortest hex distance, then axial coordinates. A remembered target stays preferred while free, visible at a group edge and better than the current field. The bird picks the initially free neighbor with the smallest squared straight-line distance to the target, even when the best available step is sideways or temporarily farther away. Equal steps use the existing seeded direction order. The bird can approach a destination behind an obstacle and can oscillate there. Stage one still takes priority. Kind 5 adds no random draws and uses the same X, Y, Z and H code segments as kinds 3 and 4. Older codes select their original behavior.
+
+## Fresh target selection on a larger map
+
+Kind 6 (ReevaluatingHuddle) uses the direct one-step approach of kind 5 and chooses the highest-scoring visible group-edge field afresh each turn. It uses no additional random draws and leaves kind 5 codes replayable. The comparison run uses 500 birds on a map with side lengths of 100, seed 42, Z = 10 and H = 4. Distribution 2 samples with the run RNG from the central hexagon with side lengths of 50. For other maps it halves each side length and rounds up. Its capacity is validated before placement. The new distribution does not change the draw sequence of existing codes.
+
+## Density in group search
+
+Kind 7 ranks visible group-edge targets first by the number of visible birds within three hex steps, then by field score and the existing distance and coordinate tie breakers. The current cell sets the minimum rank for an improvement. The target is recalculated each turn. The rule uses the same random draws as kind 6 and has a separate replay code.
+
+## Shelter around visible targets
+
+Kind 8 chooses a fresh group-edge target using the same weighted rings as the wellbeing field score. Sight range Z bounds which targets and groups the bird can discover. For a visible target it evaluates up to five rings from the destination, including shelter beyond Z from its current cell. Nearer ring positions weigh more, and wind adds the upwind term. A distant field beats a closer field when its score is higher. Ties still favor the closer one. The bird takes one free step toward the chosen field. Movement and random draws follow the prior direct approach.
+
+## Choosing the leeward side
+
+Kind 9 requires an improved field score before applying the stage-two leeward bonus. The bonus uses Y times the positive difference between occupied upwind and downwind slots over the same five weighted rings. Wind activates the bonus and the bird's own current position is excluded. It only changes target ranking. The bird still rechecks its goal each turn. The demo and the parameter form for kind 9 default to Z = 15. Sight still uses hex distance and occupied cells are transparent to target discovery. Older codes retain their behavior and the new rule uses the same random draws.
+
+## Following the huddle edge downwind
+
+Kind 10 requires strictly positive forecast wellbeing at a visible destination in stage two. It ranks eligible fields by occupied and empty slots over the five weighted rings and the leeward bonus. Failing that, stage three takes the free neighboring cell with the greatest positive downwind projection that shares a neighboring group member with the current cell. A group member must itself touch another bird besides the observer. The projection uses the actual wind bearing. At 180 degrees downwind is north. Stage four uses the existing seeded random fallback if there is no suitable edge step. No additional random draws are needed. The demo now uses south wind, kind 10 and Z = 15.
+
+## Gathering before windward edge exploration
+
+Kind 11 keeps the local wellbeing rule and prioritizes positive recovery in stage two. A downwind edge step is available only with eight other birds within two hex steps and continued contact with a member of the same group. If no such step is possible, stage two also accepts strictly better fields with a still-negative forecast and can use a lone visible bird as a gathering point. These changes let sparse birds collect without requiring fully formed shelter in advance. The random fallback and seeded draw order are preserved. Kind 10 retains its original behavior.
+
+## One class per huddle kind
+
+Kinds 3 to 11 used to share one `WellbeingPenguin` class that switched on its kind in about ten places. Each kind is now its own class, for example `DenseEdgeHuddlePenguin` for kind 11, so a rule can be read in one file. The abstract `WellbeingPenguin` keeps what all of them share: wellbeing, field scores, local stay-or-step, and the order of stages. A kind overrides `FindShelterStep` and optionally `FindEdgeStep` and `ScoresTargetsFromTarget`. Shared building blocks, such as target collection, path search, target ranking, the leeward bonus and edge following, are protected helpers on the base class. The kind-2 class is now `LegacyHuddlePenguin`, and `MinimalHuddlePenguin` is kind 3. `PenguinKindExtensions` replaces the repeated lists of huddle kinds in the factory, codec, parameter validation and form. `HuddleScoring` holds the ring depth and fixed-point scale both scores use.
+
+Movement and random draws are unchanged, so existing codes replay the same runs. Every kind now stores its last shelter target, but only kinds 4 and 5 read it, as before. The logged `planning_stage` now has one meaning for all kinds (`PlanningStage`): 1 local, 2 shelter, 3 edge following, 4 exploring. Kinds 3 to 9 used to log exploring as 3.
+
+## Named hyperparameters
+
+The neighbor weight, wind weight, sight range and forecast steps were called X, Y, Z and H in comments, messages and the parameter form. They are fixed for a run, so they are now called hyperparameters, and code, messages and the form use their full names, matching the properties of the record, now named `HuddleHyperparameters`. `ISimulationParameters.Huddle` is now `Hyperparameters`. The form still takes the same four numbers in the same order, and the parameter code is unchanged. Earlier sections keep the letters as a historical record.
+
+## One log folder per run
+
+A log used to be a single file named after its start time. Every row repeated the step's weather for each penguin, and nothing in the file identified the run. Each run now writes to its own folder, `logs/<format>/run_<local time>/`, with three files. `replay.txt` holds the parameter code as `key: value` lines, followed by the kind, hyperparameters, seed, steps, log interval, map, population and distribution. The log interval is not part of the code. `environment.<format>` has one row per logged step with the step and weather. `penguins.<format>` has one row per penguin and logged step with the step, ID, position and state columns. Join the two on `step`. The engine encodes the run's code and passes it to the logger with the parameters, as a `RunDescription`. Both Parquet files write row groups of the same whole steps. The simulation and its random draws are unchanged.
+
+## Command line
+
+`PengSim.CLI` is adapted from the CLI on `feature/noah-penguins`. It keeps argument parsing, the environment function syntax (`constant:-20`), progress output and the Autofac setup. It does one thing: run and log a simulation, without a command name. `--log` and `--log-interval` are required, because the command line exists to produce logs. The parameters come either from `--code` or from one option each. Hyperparameters follow the kind in `--kind`, such as `denseedgehuddle,12,3,41`, in a fixed order: neighbor weight, wind weight, sight range, forecast steps. Values left off keep the kind's defaults. With `--code`, `--kind` must match the code's kind and replaces only the given values of the code's hyperparameters. A hyperparameter search can keep one code and vary the suffix, and the printed code and `replay.txt` record the values used. Separate options per hyperparameter were replaced by this form. `PengSim.CLI.Tests` covers option reading, overrides and the rejected cases. Any unread option is reported as an error, so typos and options that do not apply are not silently ignored. The other branch's per-kind setting tables were dropped, because the huddle kinds keep their hyperparameters in the code. Separate encode and decode commands were tried and removed again to keep the tool to a single purpose.
+
+## Hyperparameters inside the kind segment
+
+Codes used to append the hyperparameters as extra segments, so their length depended on the kind: 11 segments for kind 0, 14 for kind 2, and 15 for kinds 3 to 11. Now every code has 11 segments. The kind segment holds the kind followed by its hyperparameters, joined with `z` like the coefficients of an environment segment, in the fixed order neighbor weight, wind weight, sight range, forecast steps. For example, `BzCz3z29z4` is kind 11 with 12, 3, 41 and 4. `PenguinKindExtensions.HyperparameterCount` says how many values a kind takes: none for kind 0, three for kind 2, four for kinds 3 to 11. The encoder writes all of them. The decoder also accepts fewer, and the missing trailing values take the kind's defaults, so `Bz5` is kind 11 with neighbor weight 5. That matches `--kind denseedgehuddle,5` in the CLI, and both use `HuddleHyperparameters.WithLeading`. A kind with a different number of hyperparameters only needs its count. Old codes with extra segments no longer decode; the codes in the README and tests were converted. The decoded parameters and the random draws are unchanged, so the converted codes replay the same runs.
+
+## Code editor page
+
+Tweaking a code by hand means finding the right segment and writing hex. Option overrides on top of `--code` in the CLI were tried and reverted in favour of a separate, very simple page. `PengSim.Web` is an ASP.NET minimal API with one static HTML page and no build step for the front end. It listens on `http://localhost:5080`, because macOS uses port 5000 for AirPlay. `CodeEditor` uses `SimulationParametersCodec` directly: `/api/decode` turns a code into a `ParameterForm` and `/api/encode` turns edited fields back into a code after `Validate`, so the page applies exactly the codec's rules. Environment values are shown in their unit (hundredths are divided out) and rounded half away from zero when encoded, like the UI form. Step coefficients must be whole. `EnvironmentCoefficients` names each kind's coefficients for the page and says which are values. Hyperparameters are sent as a list of at most the kind's count, and the encoder fills missing ones from the kind's defaults with `HuddleHyperparameters.WithLeading`. `/api/schema` gives the page the kinds, their default hyperparameters, the distributions, and the environment kinds, so the page has no copy of these rules. The page re-encodes on every change and highlights changed segments. Nothing about the simulation, the code format or the random draws changed.
+
+## Visible birds from the cells within sight
+
+`CollectGroupEdgeTargets` used to check the distance to every bird on the map, so each searching bird cost work proportional to the population. It now collects the visible birds first. When the sight area, 3 · s · (s + 1) cells, is smaller than the population, it walks those cells with the new `IHexMap.GetCellsInRadius`. Otherwise it keeps walking all birds, which is cheaper then and avoids huge buffers for large sight ranges in a hyperparameter search. `GetCellsInRadius` and `CountCellsInRadius` follow the helpers on `feature/noah-penguins`, but build on the existing `GetRing`, so there is one ring walk. `CountCellsInRadius` returns a `long`, because radius 65535 does not fit an `int`. The buffer lives on the stack up to 1024 cells and is rented from `ArrayPool` beyond that, so penguins hold no extra memory. The visiting order changes, but target ties are broken by distance and coordinates, and the path search does not depend on it. A fingerprint of every position in 100 runs (kinds 2 to 11, two weathers, sight ranges 3 to 60, 200 and 1000 birds) was identical before and after, so existing codes replay the same runs. The measured gain is small, about 7 to 10 percent with 3000 birds and none with 500, because scoring the edge cells dominates the step, not finding the visible birds.
+
+## One huddle kind
+
+Kinds 2 to 11 were successive versions of the same rule, each adding one idea, and only the last one, kind 11, was still in use. The shared logic lived in the abstract `WellbeingPenguin`, with nine derived classes and a separate `LegacyHuddlePenguin` for kind 2. Changing the shared scoring for one kind meant either changing all of them or adding hooks to the parent. Now there are two kinds: 0 `CenterApproaching` and 1 `Huddle`. `HuddlePenguin` is the former `WellbeingPenguin` merged with kind 11's shelter and edge steps into one sealed class. Code only the removed kinds used went with them: the path search of kinds 3 and 4, the remembered target, the best local score in `ShelterContext`, the density radius, `ScoresTargetsFromTarget` (always true for kind 11), and the special case for kind 2's three hyperparameters. `PenguinKindExtensions` now derives everything from `HyperparameterCount`, and `HuddleHyperparameters.Default` is kind 11's (2, 1, 15, 4). The hyperparameter names live in `HuddleHyperparameters.Names`, which the CLI, the replay file and the web editor share. Kind 1 logged exactly the same penguin and environment rows as kind 11 in seven runs with west, south and no wind, sight ranges 3, 8 and 15, 300 to 1000 birds, and zero neighbor or wind weight. Codes for kinds 2 to 11 no longer decode; codes for kind 11 work as kind 1 when `B` is replaced by `1`. The tests for the removed kinds' differences were dropped or rewritten for kind 1, for example a lone distant bird now being a target while gathering.
+
+
+## Shared shelter scores during planning
+
+A target's full ring score depends on the frozen occupancy, weather and run weights. Planning now shares a concurrent dictionary keyed by axial position for that iteration. Concurrent misses may compute the same value, but all observers read the same stored score. Each observer changes its own slot from occupied to empty by subtracting twice its weighted contribution, including upwind cover. The leeward bonus remains observer-specific. Local choices still enforce the observer's sight limit, and settlement uses the new occupancy after movement. No cache is stored in the frames.
+
+The remaining huddle rule ranks targets directly and returns only the next step. The edge option stays local to the decision, and all callers use the same hyperparameter defaults. Random draws and movement rules are unchanged. Six seeded comparisons across sight ranges 1, 3, 5, 6 and 15, with and without wind, produced identical penguin CSV rows before and after the change.
+
+## Reusing movement planning buffers
+
+Each huddle penguin clears its own candidate dictionary before each shelter search. It reuses the capacity while computing fresh observer-specific scores from the shared per-step shelter cache. Target selection and movement ranking stay inside the agent. Simulation reuses one preference array indexed by ID minus one. Parallel planning fills every slot before shuffled conflict resolution starts, avoiding a second copy into a dictionary. Each recorded step still owns a fresh position array. Random draws and their order are unchanged.
+
+## Polar theme for the parameter editor
+
+The local web editor uses a responsive layout with a bundled penguin illustration. Dark mode is the default and the theme button saves a light or dark preference in browser storage when available. Only the latest edit can update the displayed code, and copying stays disabled until the server validates the edit. This prevents copying a stale code while changing parameters. The API, parameter format and simulation rules are unchanged.
+
+## Quarter-weight shelter on either side of the wind
+
+Each ring now scores the upwind cell at full wind weight and its two immediate ring neighbors at one quarter each. This gives offset birds some shelter while a single directly upwind bird still gives positive net protection with both flanks open. Empty and off-map slots subtract their respective weights. The leeward comparison uses the same three positions on both sides. HexMap clips each position independently. A scale of 240 represents quarter weights exactly through ring five, including observer removal from shared scores. Random draws are unchanged, but existing windy huddle codes can produce different trajectories under this rule.
+
+## Dimensionless weather factors
+
+Wind strength W and cold strength K now default to 1 and must stay in [0, 2] at every step, including placement. The temperature input means cold severity. Only missing cover is scaled, so occupied cells still reward grouping at the same rate. Calm weather removes wind bonuses, penalties and directional behavior. The quarter-weight flanks, distance weighting and per-agent decisions remain intact.
+
+WindSpeed and Temperature remain the parameter and API keys. The last two replay segments keep the existing hundredths encoding but represent factors. Replace old physical values with 0z64y0z64 for normal conditions. Old codes outside range are rejected and in-range values acquire the new meaning. The demo, CLI, web editor and terminal default to normal weather. CSV and Parquet use env_wind_strength and env_cold_strength to distinguish them from old measurements.
+
+Evaluated factors are rounded to hundredths once per step. The integer score scale is 24000 for exact hundredths and quarter weights across five rings. Scores, cache entries and rankings use 64-bit integers to accommodate maximum weights. The shared target calculation removes both the observer's reward and the cancelled exposure penalty. No random draws changed.
+
+The web editor's constant wind and cold sliders move in tenths, with 21 ticks from 0 to 2. The labels mark calm to storm and comfortable to extremely cold, with normal at 1. Numeric inputs retain hundredths so loading a code preserves finer values.

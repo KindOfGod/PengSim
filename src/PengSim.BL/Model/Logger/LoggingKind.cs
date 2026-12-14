@@ -6,9 +6,9 @@ public enum LoggingKind
     /// <summary>Logs nothing.</summary>
     None,
 
-    /// <summary>Logs one text row per penguin and step to a CSV file.</summary>
+    /// <summary>Logs one text row per step and one per penguin and step to CSV files.</summary>
     Csv,
 
-    /// <summary>Logs the same rows to a columnar Parquet file.</summary>
+    /// <summary>Logs the same rows to columnar Parquet files.</summary>
     Parquet,
 }

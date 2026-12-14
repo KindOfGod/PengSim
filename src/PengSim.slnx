@@ -1,5 +1,9 @@
 <Solution>
   <Project Path="PengSim.BL.Tests/PengSim.BL.Tests.csproj" />
   <Project Path="PengSim.BL/PengSim.BL.csproj" />
+  <Project Path="PengSim.CLI.Tests/PengSim.CLI.Tests.csproj" />
+  <Project Path="PengSim.CLI/PengSim.CLI.csproj" />
   <Project Path="PengSim.UI/PengSim.UI.csproj" />
+  <Project Path="PengSim.Web.Tests/PengSim.Web.Tests.csproj" />
+  <Project Path="PengSim.Web/PengSim.Web.csproj" />
 </Solution>

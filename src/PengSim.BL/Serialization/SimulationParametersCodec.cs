@@ -11,8 +11,12 @@ namespace PengSim.BL.Serialization;
 /// <inheritdoc />
 /// <remarks>
 /// The code holds eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
-/// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
+/// population, distribution, penguin kind, seed, steps, wind direction, wind strength, and cold strength.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
+/// The penguin kind segment holds the kind followed by its hyperparameters, joined with
+/// <see cref="CoefficientDelimiter"/> in their fixed order, such as <c>1zCz3z29z4</c> for kind 1 with 12, 3, 41
+/// and 4. The encoder writes all of the kind's hyperparameters. The decoder also accepts fewer, and the missing
+/// trailing ones take the kind's defaults, so <c>1z5</c> is kind 1 with neighbor weight 5.
 /// An environment segment holds the function kind followed by its coefficients, joined with
 /// <see cref="CoefficientDelimiter"/>. Coefficients are hex numbers with a leading <see cref="NegativeMarker"/>
 /// when negative, and trailing zero coefficients are left out. For example, <c>2zn1F4z12CzC</c> is a sine
@@ -24,7 +28,10 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
     /// <summary>Separates the segments. It is not a hex digit, so it cannot appear inside a segment.</summary>
     private const char SegmentDelimiter = 'y';
 
-    /// <summary>Separates the kind and coefficients inside an environment segment. It is not a hex digit either.</summary>
+    /// <summary>
+    /// Separates the kind and coefficients inside an environment segment, and the kind and hyperparameters inside the
+    /// penguin kind segment. It is not a hex digit either.
+    /// </summary>
     private const char CoefficientDelimiter = 'z';
 
     /// <summary>
@@ -46,14 +53,13 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             IntegerToHex(parameters.SideC),
             IntegerToHex(parameters.PenguinPopulation),
             IntegerToHex((ushort)parameters.PenguinDistribution),
-            IntegerToHex((ushort)parameters.PenguinKind),
+            EncodePenguinKind(parameters.PenguinKind, parameters.Hyperparameters),
             IntegerToHex(parameters.Seed),
             IntegerToHex(parameters.SimulatedSteps),
             EncodeEnvironmentFunction(parameters.WindDirection),
             EncodeEnvironmentFunction(parameters.WindSpeed),
             EncodeEnvironmentFunction(parameters.Temperature),
         ];
-
         return string.Join(SegmentDelimiter, segments);
     }
 
@@ -72,6 +78,8 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
                 $"The code must contain {SegmentCount} segments, but it contains {segments.Length}.", nameof(code));
         }
 
+        var (kind, hyperparameters) = DecodePenguinKind(segments[5]);
+
         var parameters = new SimulationParameters
         {
             SideA = HexToInteger<ushort>(segments[0]),
@@ -79,7 +87,8 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
             SideC = HexToInteger<ushort>(segments[2]),
             PenguinPopulation = HexToInteger<ushort>(segments[3]),
             PenguinDistribution = (PenguinDistribution)HexToInteger<ushort>(segments[4]),
-            PenguinKind = (PenguinKind)HexToInteger<ushort>(segments[5]),
+            PenguinKind = kind,
+            Hyperparameters = hyperparameters,
             Seed = HexToInteger<ushort>(segments[6]),
             SimulatedSteps = HexToInteger<int>(segments[7]),
             WindDirection = DecodeEnvironmentFunction(segments[8]),
@@ -89,6 +98,31 @@ public sealed class SimulationParametersCodec(IEnvironmentFunctionFactory enviro
 
         parameters.Validate();
         return parameters;
+    }
+
+    /// <summary>Writes the kind and all hyperparameters it uses, for example <c>1zCz3z29z4</c>, or only the kind.</summary>
+    private static string EncodePenguinKind(PenguinKind kind, HuddleHyperparameters hyperparameters)
+    {
+        var values = hyperparameters.ToList().Take(kind.HyperparameterCount()).Select(value => IntegerToHex(value));
+        return string.Join(CoefficientDelimiter, [IntegerToHex((ushort)kind), .. values]);
+    }
+
+    /// <summary>
+    /// Reads the kind and up to as many hyperparameters as it uses. Missing trailing ones take the kind's defaults.
+    /// Throws an <see cref="ArgumentException"/> for more values than the kind uses.
+    /// </summary>
+    private static (PenguinKind Kind, HuddleHyperparameters Hyperparameters) DecodePenguinKind(string segment)
+    {
+        var parts = segment.Split(CoefficientDelimiter);
+        var kind = (PenguinKind)HexToInteger<ushort>(parts[0]);
+        var values = parts[1..].Select(HexToInteger<ushort>).ToArray();
+        if (values.Length > kind.HyperparameterCount())
+        {
+            throw new ArgumentException(
+                $"{kind} takes at most {kind.HyperparameterCount()} hyperparameter(s), but the code gives {values.Length}.",
+                nameof(segment));
+        }
+        return (kind, HuddleHyperparameters.Default.WithLeading(values));
     }
 
     /// <summary>Writes the kind and the coefficients without trailing zeros, for example <c>0z1F4</c> for a constant 5.00.</summary>

@@ -6,11 +6,13 @@ namespace PengSim.BL.Model.Penguins;
 public sealed class PenguinFactory : IPenguinFactory
 {
     /// <inheritdoc />
-    public IPenguin Create(PenguinKind kind, ushort id)
+    public IPenguin Create(PenguinKind kind, ushort id, HuddleHyperparameters? hyperparameters = null)
     {
+        var resolved = hyperparameters ?? HuddleHyperparameters.Default;
         return kind switch
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),
+            PenguinKind.Huddle => new HuddlePenguin(id, resolved),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown penguin kind.")
         };
     }

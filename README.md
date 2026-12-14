@@ -97,7 +97,7 @@ The hyperparameters are the neighbor weight $X$, the wind weight $Y$, the sight 
 **Field score.** For each ring $d$ around a cell, $B_d$ and $E_d$ count the occupied and empty slots, and $S_d$ and $U_d$ count the sheltered and open upwind slots. The upwind slots are the slot straight upwind, weighted 1, and its two flanks, weighted ¼ each. A slot off the map counts as empty.
 
 $$
-F = \sum_{d=1}^{\min(5,\,Z)} \frac{X\,(B_d - K E_d) + [W>0]\; Y\,(S_d - W U_d)}{d}
+F = \sum_{d=1}^{\min(5,Z)} \frac{X\times(B_d - K E_d) + [W>0]\; Y\times(S_d - W U_d)}{d}
 $$
 
 **Wellbeing.** It starts at zero and adds the score of the cell the penguin stands on after each step:
@@ -113,4 +113,4 @@ $$
 3. **Follow the huddle edge.** With wind and at least 8 penguins within two steps, it keeps contact with the same edge bird and takes the free step that moves furthest downwind: the largest $p(s) = \Delta r(s) \cdot \hat w > 0$.
 4. **Explore at random.** Otherwise it takes the first free neighbor in a random order. If every neighbor is occupied, it stays.
 
-![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)
+![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wellbeing.png)

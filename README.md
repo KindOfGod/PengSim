@@ -1,154 +1,116 @@
 # PengSim
 
-PengSim is a .NET 10 terminal application for exploring a penguin simulation on a **hexagonal map**. The main menu offers three ways to start a run:
+PengSim simulates penguins huddling on a hexagonal map in wind and cold. It is a .NET 10 solution with a terminal UI, a command line for logged runs, and a small web page for editing parameter codes.
 
-- **[1] Simulation from parameters** asks for each value in turn, pre-filled with the demo values: the three side lengths A, B and C, the population, the number of steps, wind direction, wind strength and cold strength. Every prompt shows its allowed range and repeats until the value fits. The placement seed is not asked for; the UI picks it at random.
-- **[2] Simulation from code** decodes a parameter code. If the code is malformed or describes invalid parameters, the prompt stays open and shows the reason.
-- **[3] Demo simulation** places 500 penguins on a hex with 100-cell sides (29,701 cells), scatters them across a central hex with 50-cell sides and calculates 1,000 iterations, retaining 1,001 frames (about 2 MB of coordinate data, plus runtime overhead).
+## Use
 
-Escape in a prompt returns to the menu.
+Install the .NET 10 SDK and run every command from the repository root.
 
-Press **Enter** to calculate all steps at once, or **P** to calculate them one at a time with a progress bar. When generation finishes, review the elapsed time, speed, and simulation details, then press **Enter** to analyze the run from its starting positions.
-
-Every run has a **parameter code**. It is shown in the analysis header next to the run's name and printed to the terminal when the app exits. Paste it into **[2]** to recreate the same run, including the seeded penguin placement.
-
-### Try the huddle rule
-
-There are two penguin kinds: **0 CenterApproaching**, the demo rule that steps toward the map center, and **1 Huddle**, the wellbeing rule. Choose **[3] Demo simulation** or select **1 Huddle** under **[1] Simulation from parameters**. Then enter the four hyperparameters separated by spaces: neighbor weight, wind weight, sight range (in hexes) and forecast steps. Press Enter to keep **2 1 15 4**. Each one is a whole number up to 65535. Both weights can be zero. Sight range and forecast steps start at one.
-
-### Wind and cold
-
-Wind strength W and cold strength K each range from **0 to 2**. Both default to **1**. Higher K means colder conditions. The web editor offers sliders for constant factors. In the terminal, press Enter for a constant and again for 1. The CLI retains `--wind-speed` and `--temperature` for W and K respectively. Omit them for normal conditions. Direction stays in degrees.
-
-A bird starts with zero wellbeing and adds the score of its actual cell after each move. For each of the first five rings within sight, divide each contribution by the distance d.
-
-| Contribution before distance weighting | Occupied | Empty or off the map |
-| --- | ---: | ---: |
-| Each slot | +X | −X × K |
-| Extra for the upwind slot | +Y | −Y × W |
-| Extra for each immediate flank on that ring | +Y / 4 | −Y × W / 4 |
-
-X is the neighbor weight and Y is the wind weight. K = 0 removes the empty-slot cold penalty. W = 0 disables all wind effects, including the leeward preference and downwind edge step. At 2 the corresponding penalty doubles. Shelter rewards stay fixed.
-
-Every step including placement must stay in range. The evaluated factors are rounded to hundredths for scoring, display and logs (`env_wind_strength`, `env_cold_strength`). Old physical-unit codes have no automatic conversion. Replace their final two segments with `0z64y0z64` for normal conditions. Values already in range are interpreted as factors.
-
-### How a huddle penguin chooses its next step
-
-Each penguin plans against the same positions at the start of the iteration. The four stages below match the `planning_stage` column in CSV and Parquet logs.
-
-```mermaid
-flowchart TD
-    A["1. Check the current cell and free neighbors"] --> B{"Positive forecast?"}
-    B -->|Yes| C["Stay or choose the best qualifying neighbor"]
-    B -->|No| D["2. Search for shelter within sight"]
-    D --> E{"Better target found?"}
-    E -->|Yes| F["Step toward the target"]
-    E -->|No| G{"3. Can it follow the huddle edge?"}
-    G -->|Yes| H["Move downwind along the edge"]
-    G -->|No| I["4. Pick a random free neighbor"]
-```
-
-1. **Local.** A penguin stays if its forecast (`wellbeing + forecast steps × field score`) is positive or it has no free neighbor. Otherwise it ranks neighbors with a positive forecast by field score.
-2. **Search for shelter.** If a downwind edge step is available, the penguin looks for a better field with a positive forecast next to a visible pair or group. Without an edge step, it also considers single birds and improvements that still leave the forecast negative. Positive forecasts rank first, followed by field score plus a leeward bonus, then distance. The penguin takes the free step closest to its target.
-3. **Follow the edge.** If the search fails, the penguin can follow the edge when it sees at least eight other birds within two hex steps. It takes the step with the most downwind progress while staying next to the same group member.
-4. **Explore.** With no suitable edge step, the penguin tries free neighbors in a random order determined by the simulation seed.
-
-Penguins share the score of each shelter target for one iteration. Each penguin subtracts its own contribution before comparing targets. After movement, it updates its wellbeing from the actual positions.
-
-Use **[2] Simulation from code** with `AyAyAy50y0y1y2Ay64y0z2328y0z64y0z64` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. For 500 birds on 100-cell sides with south wind over 10,000 steps, use `64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z64y0z64`. Earlier versions had kinds 2 to 11. Kind 1 is the former kind 11, and codes for the other kinds no longer decode.
-
-![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)
-
-## Simulation flow
-
-![Simulation flow showing parallel planning and sequential movement between freezing the state and logging the iteration.](src/Doc/simulation-flow.svg)
-
-Each penguin ranks its six neighbors and its own cell. Missing neighbors occupy empty slots at the end of the list. A penguin keeps its current cell until its turn, so staying put is always possible. The preference lists expire after each iteration.
-
-## Run
-
-Install the .NET 10 SDK, then run in an ANSI-capable terminal:
+### Terminal UI
 
 ```bash
 dotnet run --project src/PengSim.UI
 ```
 
-If input or output is redirected, the menu is skipped and the demo prints one plain-text overview and exits.
+The main menu offers three ways to start a run:
 
-## Command line
+- **[1] Simulation from parameters** asks for each value in turn: the side lengths A, B and C, the population, the start distribution, the penguin kind and its hyperparameters, the number of steps, the weather, and the logging. The UI picks the seed at random.
+- **[2] Simulation from code** replays a parameter code and asks only about logging.
+- **[3] Demo simulation** runs 500 huddle penguins on a hexagon with 100-cell sides for 1,000 steps, with the wind coming from the south.
 
-`src/PengSim.CLI` runs one logged simulation without the terminal UI, for logging and tuning. `--log` and `--log-interval` are required. Then give either a parameter code or every parameter:
+Press **Esc** in a prompt to return to the menu. After the form, press **Enter** to calculate all steps at once or **P** to step through them with a progress bar. Then press **Enter** to view the run. The parameter code appears in the header and is printed when the app exits.
+
+| Key | Action |
+| --- | --- |
+| `+` / `-` | Zoom in / out (at L0, one hex is one cell) |
+| WASD, Shift + WASD | Move the view, or move it one cell at a time |
+| Left / right arrow, Backspace | Step one frame back / forward, or jump to frame 0 |
+| `1`–`9` / `0` | Play at 1–9 frames per second / pause |
+| `R` / `Q` | Reset the view / quit |
+
+The colors show penguin density: blue for few, purple and red for many, and hollow hexes for empty cells. The minimap marks your current view in yellow.
+
+### Command line
 
 ```bash
 dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code>
 dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 \
   --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
-  --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:1 \
-  --temperature constant:1
-
-# Hyperparameter search: keep one code and change only the values after the kind.
-dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code> \
-  --kind huddle,12,3,41
+  --kind huddle,2,1,15,4 --steps 10000 --wind-direction constant:180 \
+  --wind-speed constant:1 --temperature constant:1
 ```
 
-Hyperparameters follow the kind, separated by commas, in the order neighbor weight, wind weight, sight range and forecast steps. Values you leave off keep the kind's defaults, or the code's values with `--code`. With `--code`, `--kind` must name the code's kind. The run prints its parameter code and writes `replay.txt`, `environment.<format>` and `penguins.<format>` to a new folder `logs/<format>/run_<time>/`. Run with `--help` for all options.
+Run with `--help` to list every option and the weather functions: `constant`, `linear`, `sine` and `step`. The CLI also accepts `--code` together with `--kind huddle,<values>`, which replaces only the hyperparameters, so you can search over them from one code.
 
-## Edit a code
-
-`src/PengSim.Web` is a small local page for changing single parameters of a code:
+### Parameter code editor
 
 ```bash
-dotnet run --project src/PengSim.Web
+dotnet run --project src/PengSim.Web   # then open http://localhost:5080
 ```
 
-Open http://localhost:5080, paste a code, and click **Load**. Every parameter appears as a field. Any change is encoded right away, and the new code highlights the segments that changed. Changing the kind resets its hyperparameters to the new kind's defaults. `http://localhost:5080/?code=<code>` opens a code directly. Copy the new code into the UI or the CLI with `--code`.
+Paste a code and click **Load**, then edit any field. The page shows the new code right away.
 
-## Measure render times
+### Logs
 
-```bash
-PENGSIM_PROFILE=1 dotnet run --project src/PengSim.UI
-```
+When logging is on, each run writes a new folder `logs/<csv|parquet>/run_<time>/`, created inside the working directory. Step 0, every n-th step, and the last step are logged.
 
-Start a simulation from the menu, press **Enter** at the completion screen to analyze it, then navigate or play back frames. Press **Q** to write `pengsim-profile.log` in the working directory. The report includes the rendered frame count, initial heatmap build time, average frame preparation time, and average and slowest output updates. Set `PENGSIM_PROFILE_PATH` to choose another file. Redirected runs profile one overview frame.
-
-## Visualization
-
-The **main map** shows the area you are looking at. The **minimap** shows the whole world, with yellow hexes outlining your current view.
-
-- **Zoom out (`-`):** Nearby hexes are grouped into larger hexagonal areas. Their color shows how many penguins are in each area.
-- **Zoom in (`+`):** Each area becomes smaller, revealing more detail. At **L0**, each hex represents one actual map cell.
-- **Colors:** Blue indicates fewer penguins; purple and red indicate higher density. Hollow hexes are empty.
-- **Map edges:** Teal dots mark the boundary of the hexagonal world. The viewing window is rectangular, so it can also show empty space outside the world.
-
-| Key | Action |
+| File | Columns |
 | --- | --- |
-| `+` / `-` | Zoom in / out |
-| WASD | Move the view while zoomed in |
-| Shift + WASD | Move one cell at a time |
-| Backspace | Pause and jump to the initial frame |
-| Left / right arrow | Pause and step back / forward one frame |
-| `1`–`9` / `0` | Play at the selected frames per second / pause |
-| `R` | Reset view |
-| `Q` | Quit |
+| `replay.txt` | The code, kind, hyperparameters, seed, steps, log interval, map, population and distribution |
+| `environment.*` | `step`, `env_wind_strength` (0–2), `env_wind_dir` (degrees in [0, 360)), `env_cold_strength` (0–2) |
+| `penguins.*` | `step`, `peng_id`, `peng_pos_r`, `peng_pos_q`, plus `wellbeing`, `field_score` and `planning_stage` (0 not planned yet, 1 Local, 2 Shelter, 3 EdgeFollowing, 4 Exploring) for huddle penguins |
 
-## Project structure
+### Tests and profiling
 
-- `src/PengSim.BL/` — simulation logic
-- `src/PengSim.UI/` — terminal visualization and demo
-- `src/PengSim.CLI/` — command line for logged runs
-- `src/PengSim.Web/` — local page for editing parameter codes
-- `src/PengSim.BL.Tests/`, `src/PengSim.CLI.Tests/`, `src/PengSim.Web.Tests/` — tests
-- [AI design log](src/Doc/ai_doc.md) — change history and design decisions
-- [How rendering works](src/PengSim.UI/RENDERING.md) — short technical overview
+```bash
+dotnet test src/PengSim.slnx
+PENGSIM_PROFILE=1 dotnet run --project src/PengSim.UI   # press Q to write pengsim-profile.log
+```
 
-## Simulation storage and limits
+Set `PENGSIM_PROFILE_PATH` to write the profile to another file.
 
-A run is described by `ISimulationParameters`: three hexagon side lengths A, B and C, the penguin population, distribution, kind and seed, the number of steps, wind and cold factors. `IHexMap` holds the map built from the sides and does all hex geometry: the inside check, neighbors, distances, the center cell, and random cells. `ISimulationParametersCodec` turns parameters into a short code and back. The code is hex numbers separated by `y`, with weather value coefficients stored in hundredths, so decoding gives back exactly the same values.
+## How it works
 
-Positions use axial hex coordinates with the origin (0, 0) at the hexagon's bottom-left corner. **R** is the row, counted upward from the bottom side. **Q** is the top-left-to-bottom-right diagonal, counted to the right from the lower-left side. Neighbors differ by (±1, 0), (0, ±1) or ±(1, 1). A cell is on the map when 0 ≤ R ≤ B + C − 2, 0 ≤ Q ≤ A + C − 2, and −(A − 1) ≤ R − Q ≤ B − 1, so coordinates are never negative.
+**Map.** The map is a hexagon with side lengths A, B and C, in axial coordinates (Q, R) with the origin at the bottom-left corner. A run holds up to 65,535 penguins, and each cell holds at most one.
 
-A run supports up to **65,535 penguins** (`ISimulationEngine.MaxPenguins`). The largest coordinate, A + C − 2 for Q and B + C − 2 for R, may be at most **65,535** (`MaxCoordinate`). Penguin IDs are consecutive `ushort` values starting at 1. Occupancy queries (`engine.Iterations[iteration][position]`) return the penguin ID on a cell, or `null` for an empty cell.
+**Parameters.** Every run is fully described by its parameter code, which includes the seed. The seed drives placement, the move order, and each penguin's direction order, so the same code always replays the same run.
 
-Each iteration stores an array of `PenguinPosition` values in ID order. To read a penguin’s position, use `engine.Iterations[iteration].Positions[id - 1]`. Each entry contains two 16-bit coordinates (4 bytes). For 1,000 penguins and 1,000 steps, the coordinate payload of the 1,001 snapshots is 4,004,000 bytes, plus collection overhead. Board area does not affect this payload.
+**Weather.** In each step, the wind direction θ (the bearing the wind comes from: 0° is north, clockwise), the wind factor W, and the cold factor K are evaluated from their functions. W and K range from 0 to 2, with 1 as normal, and are rounded to hundredths.
 
-When a simulation is created, the engine places the population itself. It draws random cells from `new Random(seed)`, keeps the ones inside the hexagon that are still empty, and repeats until everyone is placed. The same parameters therefore always give the same frame zero. Each step writes a fresh position array, so earlier frames remain available for read-only playback. A single occupied-position set serves collision checks as the demo resolves moves toward the center in the seeded shuffle order.
+**A step.**
+
+1. Every penguin plans against the same frozen positions, in parallel, and produces a ranked list of preferred cells that always ends with its own cell.
+2. The penguins move one at a time in a random order. Each takes the first cell on its list that is still free.
+3. Each huddle penguin adds the score of its new cell to its wellbeing.
+
+![Simulation flow](src/Doc/simulation-flow.svg)
+
+There are two penguin kinds:
+
+- **0 CenterApproaching** is a demo rule. It steps toward the map center.
+- **1 Huddle** is the wellbeing rule described below.
+
+## Huddle penguin equations
+
+The hyperparameters are the neighbor weight $X$, the wind weight $Y$, the sight range $Z$, and the forecast $H$ in steps. The environment factors are wind $W$ and cold $K$, each from 0 to 2, where 1 is normal.
+
+**Field score.** For each ring $d$ around a cell, $B_d$ and $E_d$ count the occupied and empty slots, and $S_d$ and $U_d$ count the sheltered and open upwind slots. The upwind slots are the slot straight upwind, weighted 1, and its two flanks, weighted ¼ each. A slot off the map counts as empty.
+
+$$
+F = \sum_{d=1}^{\min(5,\,Z)} \frac{X\,(B_d - K E_d) + [W>0]\; Y\,(S_d - W U_d)}{d}
+$$
+
+**Wellbeing.** It starts at zero and adds the score of the cell the penguin stands on after each step:
+
+$$
+WB_0 = 0, \qquad WB_{t+1} = WB_t + F
+$$
+
+**The four movement rules**, checked in this order:
+
+1. **Check locally.** If $WB_t + H \cdot F > 0$, the penguin stays. Otherwise it moves to the free neighbor with the highest $F$ among those that pass the same test.
+2. **Look for shelter within sight.** It picks a better free cell within $Z$ steps next to other penguins and takes one step toward it. Targets that pass the forecast test come first. Among those, the highest $F$ plus leeward shelter wins, then the shortest distance.
+3. **Follow the huddle edge.** With wind and at least 8 penguins within two steps, it keeps contact with the same edge bird and takes the free step that moves furthest downwind: the largest $p(s) = \Delta r(s) \cdot \hat w > 0$.
+4. **Explore at random.** Otherwise it takes the first free neighbor in a random order. If every neighbor is occupied, it stays.
+
+![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)

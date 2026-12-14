@@ -18,14 +18,14 @@ internal abstract class ChannelSimulationLogger : ISimulationLogger
     /// <summary>The column of the step index.</summary>
     protected const string StepColumn = "step";
 
-    /// <summary>The column of the wind multiplier.</summary>
-    protected const string WindSpeedColumn = "env_wind_strength";
+    /// <summary>The column of the wind speed in meters per second.</summary>
+    protected const string WindSpeedColumn = "env_wind_speed";
 
     /// <summary>The column of the wind direction in degrees.</summary>
     protected const string WindDirectionColumn = "env_wind_dir";
 
-    /// <summary>The column of the cold multiplier.</summary>
-    protected const string TemperatureColumn = "env_cold_strength";
+    /// <summary>The column of the air temperature in degrees Celsius.</summary>
+    protected const string TemperatureColumn = "env_temp";
 
     /// <summary>The column of the penguin ID.</summary>
     protected const string IdColumn = "peng_id";

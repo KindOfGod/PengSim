@@ -186,8 +186,8 @@ internal sealed class FrameRenderer(
         {
             $"Center: q {q}, r {r}",
             string.Create(CultureInfo.InvariantCulture,
-                $"Wind: {weather.WindDirectionDegrees:0.00}° {CompassPoint(weather.WindDirectionDegrees)}, {weather.WindStrength:0.00}x"),
-            string.Create(CultureInfo.InvariantCulture, $"Cold: {weather.ColdStrength:0.00}x"),
+                $"Wind: {weather.WindDirectionDegrees:0.00}° {CompassPoint(weather.WindDirectionDegrees)}, {weather.WindSpeedMetersPerSecond:0.00} m/s"),
+            string.Create(CultureInfo.InvariantCulture, $"Air: {weather.TemperatureCelsius:0.00} °C"),
             camera.Level.HasValue
                 ? $"Detail L{level} / overview L{overviewLevel}"
                 : $"Full overview L{overviewLevel}",

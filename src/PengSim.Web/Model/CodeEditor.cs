@@ -53,8 +53,8 @@ internal sealed class CodeEditor(ISimulationParametersCodec codec, IEnvironmentF
             Seed = form.Seed,
             SimulatedSteps = form.Steps,
             WindDirection = ToFunction(form.WindDirection, "wind direction"),
-            WindSpeed = ToFunction(form.WindSpeed, "wind factor"),
-            Temperature = ToFunction(form.Temperature, "cold factor"),
+            WindSpeed = ToFunction(form.WindSpeed, "wind speed"),
+            Temperature = ToFunction(form.Temperature, "temperature"),
         };
         parameters.Validate();
         return codec.Encode(parameters);

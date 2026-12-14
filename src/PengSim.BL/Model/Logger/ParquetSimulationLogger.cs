@@ -23,13 +23,13 @@ internal sealed class ParquetSimulationLogger : ChannelSimulationLogger
     /// <summary>The step column of the environment file.</summary>
     private readonly DataField<int> _environmentStepField = new(StepColumn);
 
-    /// <summary>The wind multiplier column.</summary>
+    /// <summary>The wind speed column.</summary>
     private readonly DataField<double> _windSpeedField = new(WindSpeedColumn);
 
     /// <summary>The wind direction column.</summary>
     private readonly DataField<double> _windDirectionField = new(WindDirectionColumn);
 
-    /// <summary>The cold multiplier column.</summary>
+    /// <summary>The air temperature column.</summary>
     private readonly DataField<double> _temperatureField = new(TemperatureColumn);
 
     /// <summary>The step column of the penguins file.</summary>
@@ -62,13 +62,13 @@ internal sealed class ParquetSimulationLogger : ChannelSimulationLogger
     /// <summary>The buffered steps of the current row group, one per logged step.</summary>
     private int[] _environmentSteps = [];
 
-    /// <summary>The buffered wind multipliers of the current row group.</summary>
+    /// <summary>The buffered wind speeds of the current row group.</summary>
     private double[] _windSpeeds = [];
 
     /// <summary>The buffered wind directions of the current row group.</summary>
     private double[] _windDirections = [];
 
-    /// <summary>The buffered cold multipliers of the current row group.</summary>
+    /// <summary>The buffered air temperatures of the current row group.</summary>
     private double[] _temperatures = [];
 
     /// <summary>The buffered steps of the current row group, one per penguin row.</summary>
@@ -173,9 +173,9 @@ internal sealed class ParquetSimulationLogger : ChannelSimulationLogger
     private void BufferEnvironment(LogEntry entry)
     {
         _environmentSteps[_stepCount] = entry.Step;
-        _windSpeeds[_stepCount] = entry.Weather.WindStrength;
+        _windSpeeds[_stepCount] = entry.Weather.WindSpeedMetersPerSecond;
         _windDirections[_stepCount] = entry.Weather.WindDirectionDegrees;
-        _temperatures[_stepCount] = entry.Weather.ColdStrength;
+        _temperatures[_stepCount] = entry.Weather.TemperatureCelsius;
         _stepCount++;
     }
 

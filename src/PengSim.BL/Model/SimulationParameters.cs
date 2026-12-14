@@ -8,6 +8,12 @@ namespace PengSim.BL.Model;
 /// <summary>Immutable simulation parameters, entered in the UI or decoded from a parameter code.</summary>
 public sealed record SimulationParameters : ISimulationParameters
 {
+    /// <summary>The normal wind speed in the hundredths of m/s that a constant function stores.</summary>
+    private const int NormalWindSpeedHundredths = 1950;
+
+    /// <summary>The normal temperature in the hundredths of °C that a constant function stores.</summary>
+    private const int NormalTemperatureHundredths = -2330;
+
     /// <inheritdoc />
     public required ushort SideA { get; init; }
 
@@ -39,14 +45,14 @@ public sealed record SimulationParameters : ISimulationParameters
     public required IEnvironmentFunction WindDirection { get; init; }
 
     /// <inheritdoc />
-    public IEnvironmentFunction WindSpeed { get; init; } = new ConstantFunction(Weather.NormalHundredths);
+    public IEnvironmentFunction WindSpeed { get; init; } = new ConstantFunction(NormalWindSpeedHundredths);
 
     /// <inheritdoc />
-    public IEnvironmentFunction Temperature { get; init; } = new ConstantFunction(Weather.NormalHundredths);
+    public IEnvironmentFunction Temperature { get; init; } = new ConstantFunction(NormalTemperatureHundredths);
 
     /// <inheritdoc />
     /// <remarks>
-    /// The side lengths are checked by creating the <see cref="HexMap"/>. Wind and cold multipliers are
+    /// The side lengths are checked by creating the <see cref="HexMap"/>. Wind speed and temperature are
     /// evaluated at every step, so any function kind is checked by the values it actually produces.
     /// Wind direction has no range because it is wrapped into [0, 360).
     /// </remarks>
@@ -83,8 +89,8 @@ public sealed record SimulationParameters : ISimulationParameters
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(SimulatedSteps, ISimulationParameters.MaxSimulatedSteps);
 
-        ThrowIfOutOfRange(WindSpeed, 0, Weather.MaximumStrength, nameof(WindSpeed));
-        ThrowIfOutOfRange(Temperature, 0, Weather.MaximumStrength, nameof(Temperature));
+        ThrowIfOutOfRange(WindSpeed, Weather.MinWindSpeedMetersPerSecond, Weather.MaxWindSpeedMetersPerSecond, nameof(WindSpeed));
+        ThrowIfOutOfRange(Temperature, Weather.MinTemperatureCelsius, Weather.MaxTemperatureCelsius, nameof(Temperature));
     }
 
     /// <summary>

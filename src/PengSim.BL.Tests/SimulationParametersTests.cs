@@ -21,8 +21,8 @@ public sealed class SimulationParametersTests
         Seed = 1,
         SimulatedSteps = 10,
         WindDirection = new ConstantFunction(9000),
-        WindSpeed = new ConstantFunction(100),
-        Temperature = new ConstantFunction(100),
+        WindSpeed = new ConstantFunction(300),
+        Temperature = new ConstantFunction(-1500),
     };
 
     public static TheoryData<SimulationParameters> InvalidParameters =>
@@ -39,24 +39,24 @@ public sealed class SimulationParametersTests
         ValidParameters with { SimulatedSteps = ISimulationParameters.MaxSimulatedSteps + 1 },
         ValidParameters with { SimulatedSteps = int.MaxValue },
         ValidParameters with { WindSpeed = new ConstantFunction(-1) },
-        ValidParameters with { WindSpeed = new ConstantFunction(201) },
-        ValidParameters with { Temperature = new ConstantFunction(-1) },
-        ValidParameters with { Temperature = new ConstantFunction(201) },
-        // Dips to -0.50 at step 3 only.
+        ValidParameters with { WindSpeed = new ConstantFunction(12001) },
+        ValidParameters with { Temperature = new ConstantFunction(-9001) },
+        ValidParameters with { Temperature = new ConstantFunction(6001) },
+        // Dips to -0.50 m/s at step 3 only.
         ValidParameters with { WindSpeed = new SineFunction(0, 50, 4, 0) },
-        // Reaches 2.01 at the last step, 10.
-        ValidParameters with { WindSpeed = new LinearFunction(0, 201, 10) },
-        // Switches to -0.01 at the last step, 10.
-        ValidParameters with { Temperature = new StepFunction(0, -1, 10) },
+        // Reaches 121.00 m/s at the last step, 10.
+        ValidParameters with { WindSpeed = new LinearFunction(0, 12100, 10) },
+        // Switches to -91.00 °C at the last step, 10.
+        ValidParameters with { Temperature = new StepFunction(0, -9100, 10) },
     ];
 
     public static TheoryData<SimulationParameters> BoundaryParameters =>
     [
         ValidParameters with { WindSpeed = new ConstantFunction(0) },
-        ValidParameters with { WindSpeed = new ConstantFunction(200) },
-        ValidParameters with { Temperature = new ConstantFunction(0) },
-        ValidParameters with { Temperature = new ConstantFunction(200) },
-        ValidParameters with { Temperature = new SineFunction(100, 100, 4, 0) },
+        ValidParameters with { WindSpeed = new ConstantFunction(12000) },
+        ValidParameters with { Temperature = new ConstantFunction(-9000) },
+        ValidParameters with { Temperature = new ConstantFunction(6000) },
+        ValidParameters with { Temperature = new SineFunction(-1500, 7500, 4, 0) },
     ];
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class SimulationParametersTests
     [Fact]
     public void Validate_ignores_values_after_the_last_step()
     {
-        var parameters = ValidParameters with { Temperature = new StepFunction(0, -1, 11) };
+        var parameters = ValidParameters with { Temperature = new StepFunction(0, -9100, 11) };
 
         parameters.Validate();
     }

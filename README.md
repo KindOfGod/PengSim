@@ -2,7 +2,7 @@
 
 PengSim is a .NET 10 terminal application for exploring a penguin simulation on a **hexagonal map**. The main menu offers three ways to start a run:
 
-- **[1] Simulation from parameters** asks for each value in turn, pre-filled with the demo values: the three side lengths A, B and C, the population, the number of steps, wind direction, wind strength and cold strength. Every prompt shows its allowed range and repeats until the value fits. The placement seed is not asked for; the UI picks it at random.
+- **[1] Simulation from parameters** asks for each value in turn, pre-filled with the demo values: the three side lengths A, B and C, the population, the number of steps, wind direction, wind speed and temperature. Every prompt shows its allowed range and repeats until the value fits. The placement seed is not asked for; the UI picks it at random.
 - **[2] Simulation from code** decodes a parameter code. If the code is malformed or describes invalid parameters, the prompt stays open and shows the reason.
 - **[3] Demo simulation** places 500 penguins on a hex with 100-cell sides (29,701 cells), scatters them across a central hex with 50-cell sides and calculates 1,000 iterations, retaining 1,001 frames (about 2 MB of coordinate data, plus runtime overhead).
 
@@ -18,7 +18,12 @@ There are two penguin kinds: **0 CenterApproaching**, the demo rule that steps t
 
 ### Wind and cold
 
-Wind strength W and cold strength K each range from **0 to 2**. Both default to **1**. Higher K means colder conditions. The web editor offers sliders for constant factors. In the terminal, press Enter for a constant and again for 1. The CLI retains `--wind-speed` and `--temperature` for W and K respectively. Omit them for normal conditions. Direction stays in degrees.
+Weather is entered in real units: wind direction in degrees, wind speed in m/s (0 to 120) and air temperature in °C (−90 to 60). Each can be constant, linear, sine or step over the steps. Normal weather is **19.5 m/s and −23.3 °C**, the default when wind speed or temperature is omitted.
+
+Scoring derives two factors from these values once per step:
+
+- Wind strength W = wind speed / 19.5 m/s. Calm air gives 0 and 39 m/s gives 2.
+- Cold strength K = degrees below 0 °C / 23.3. 0 °C and warmer give 0, −46.6 °C gives 2 and −90 °C gives 3.86.
 
 A bird starts with zero wellbeing and adds the score of its actual cell after each move. For each of the first five rings within sight, divide each contribution by the distance d.
 
@@ -30,7 +35,7 @@ A bird starts with zero wellbeing and adds the score of its actual cell after ea
 
 X is the neighbor weight and Y is the wind weight. K = 0 removes the empty-slot cold penalty. W = 0 disables all wind effects, including the leeward preference and downwind edge step. At 2 the corresponding penalty doubles. Shelter rewards stay fixed.
 
-Every step including placement must stay in range. The evaluated factors are rounded to hundredths for scoring, display and logs (`env_wind_strength`, `env_cold_strength`). Old physical-unit codes have no automatic conversion. Replace their final two segments with `0z64y0z64` for normal conditions. Values already in range are interpreted as factors.
+Every step including placement must stay in range. The factors are rounded to hundredths for scoring only. The display and the logs (`env_wind_speed`, `env_temp`) show the real values.
 
 ### How a huddle penguin chooses its next step
 
@@ -55,7 +60,7 @@ flowchart TD
 
 Penguins share the score of each shelter target for one iteration. Each penguin subtracts its own contribution before comparing targets. After movement, it updates its wellbeing from the actual positions.
 
-Use **[2] Simulation from code** with `AyAyAy50y0y1y2Ay64y0z2328y0z64y0z64` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. For 500 birds on 100-cell sides with south wind over 10,000 steps, use `64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z64y0z64`. Earlier versions had kinds 2 to 11. Kind 1 is the former kind 11, and codes for the other kinds no longer decode.
+Use **[2] Simulation from code** with `AyAyAy50y0y1y2Ay64y0z2328y0z79Ey0zn91A` for 80 birds on a map with side lengths of 10, seed 42 and 100 steps. For 500 birds on 100-cell sides with south wind over 10,000 steps, use `64y64y64y1F4y2y1z2z1zFz4y2Ay2710y0z4650y0z79Ey0zn91A`. Earlier versions had kinds 2 to 11. Kind 1 is the former kind 11, and codes for the other kinds no longer decode.
 
 ![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wohlbefinden.png)
 
@@ -83,8 +88,8 @@ If input or output is redirected, the menu is skipped and the demo prints one pl
 dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code>
 dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 \
   --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
-  --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:1 \
-  --temperature constant:1
+  --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:19.5 \
+  --temperature constant:-23.3
 
 # Hyperparameter search: keep one code and change only the values after the kind.
 dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code> \
@@ -143,7 +148,7 @@ The **main map** shows the area you are looking at. The **minimap** shows the wh
 
 ## Simulation storage and limits
 
-A run is described by `ISimulationParameters`: three hexagon side lengths A, B and C, the penguin population, distribution, kind and seed, the number of steps, wind and cold factors. `IHexMap` holds the map built from the sides and does all hex geometry: the inside check, neighbors, distances, the center cell, and random cells. `ISimulationParametersCodec` turns parameters into a short code and back. The code is hex numbers separated by `y`, with weather value coefficients stored in hundredths, so decoding gives back exactly the same values.
+A run is described by `ISimulationParameters`: three hexagon side lengths A, B and C, the penguin population, distribution, kind and seed, the number of steps, wind and temperature. `IHexMap` holds the map built from the sides and does all hex geometry: the inside check, neighbors, distances, the center cell, and random cells. `ISimulationParametersCodec` turns parameters into a short code and back. The code is hex numbers separated by `y`, with weather value coefficients stored in hundredths, so decoding gives back exactly the same values.
 
 Positions use axial hex coordinates with the origin (0, 0) at the hexagon's bottom-left corner. **R** is the row, counted upward from the bottom side. **Q** is the top-left-to-bottom-right diagonal, counted to the right from the lower-left side. Neighbors differ by (±1, 0), (0, ±1) or ±(1, 1). A cell is on the map when 0 ≤ R ≤ B + C − 2, 0 ≤ Q ≤ A + C − 2, and −(A − 1) ≤ R − Q ≤ B − 1, so coordinates are never negative.
 

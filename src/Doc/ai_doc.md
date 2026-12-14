@@ -543,3 +543,11 @@ WindSpeed and Temperature remain the parameter and API keys. The last two replay
 Evaluated factors are rounded to hundredths once per step. The integer score scale is 24000 for exact hundredths and quarter weights across five rings. Scores, cache entries and rankings use 64-bit integers to accommodate maximum weights. The shared target calculation removes both the observer's reward and the cancelled exposure penalty. No random draws changed.
 
 The web editor's constant wind and cold sliders move in tenths, with 21 ticks from 0 to 2. The labels mark calm to storm and comfortable to extremely cold, with normal at 1. Numeric inputs retain hundredths so loading a code preserves finer values.
+
+## Real weather units with derived factors
+
+The dimensionless 0–2 inputs are replaced by real units again in the whole flow: parameters, codes, CLI, terminal form, web editor, display and logs. Wind speed is in m/s within [0, 120] and temperature in °C within [−90, 60]. Each can still be any function kind. The scoring factors are derived in one place, the `Weather` constructor. Wind strength is the speed divided by 19.5 m/s. Cold strength is the degrees below 0 °C divided by 23.3, so 0 °C and warmer give 0. The normal weather of 19.5 m/s and −23.3 °C gives both factors 1 and is the default when either value is omitted. The factors stay rounded to hundredths, so the integer scoring and its exact quarter weights are unchanged.
+
+Why: the functions describe real weather over time. Factors were hard to relate to measurements, and the codes no longer matched observed values. Mapping them in `Weather` keeps the inputs readable and the scoring untouched.
+
+The 0–2 cap is gone. The physical ranges bound the factors at 6.15 for wind and 3.86 for cold. The wind gain fits in `int` and scores use `long`, which a test checks at maximum weights. Random draws are unchanged. Codes from the factor version decode as physical values again. For example, `0z64y0z64` now means 1 m/s and 1 °C, so replace it with `0z79Ey0zn91A` for normal weather. Logs use `env_wind_speed` and `env_temp` again.

@@ -11,7 +11,7 @@ namespace PengSim.BL.Serialization;
 /// <inheritdoc />
 /// <remarks>
 /// The code holds eleven segments joined with <see cref="SegmentDelimiter"/>, in this order: the three sides,
-/// population, distribution, penguin kind, seed, steps, wind direction, wind strength, and cold strength.
+/// population, distribution, penguin kind, seed, steps, wind direction, wind speed, and temperature.
 /// Whole numbers are written as uppercase hex numbers without leading zeros.
 /// The penguin kind segment holds the kind followed by its hyperparameters, joined with
 /// <see cref="CoefficientDelimiter"/> in their fixed order, such as <c>1zCz3z29z4</c> for kind 1 with 12, 3, 41

@@ -6,7 +6,7 @@ namespace PengSim.Web.Contracts;
 internal interface ICodeEditor
 {
     /// <summary>
-    /// Decodes a code into form fields, with environment values in their unit, such as a cold factor of 1.25. Throws an
+    /// Decodes a code into form fields, with environment values in their unit, such as -20.5 °C. Throws an
     /// <see cref="ArgumentException"/>, <see cref="FormatException"/> or <see cref="OverflowException"/> when the
     /// code is malformed or its parameters are invalid.
     /// </summary>

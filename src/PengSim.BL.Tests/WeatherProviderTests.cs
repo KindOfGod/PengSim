@@ -75,36 +75,63 @@ public sealed class WeatherProviderTests
     }
 
     [Fact]
-    public void Weather_factors_are_passed_through()
+    public void Wind_speed_and_temperature_are_passed_through()
     {
         IWeatherProvider provider = new WeatherProvider(
-            Calm, new ConstantFunction(125), new ConstantFunction(80));
+            Calm, new ConstantFunction(1225), new ConstantFunction(-3780));
 
         var weather = provider.GetWeather(0);
 
-        Assert.Equal(1.25, weather.WindStrength, 1e-9);
-        Assert.Equal(0.8, weather.ColdStrength, 1e-9);
+        Assert.Equal(12.25, weather.WindSpeedMetersPerSecond, 1e-9);
+        Assert.Equal(-37.8, weather.TemperatureCelsius, 1e-9);
     }
 
     [Theory]
-    [InlineData(0, 1)]
-    [InlineData(6, 1.5)]
-    [InlineData(18, 0.5)]
-    [InlineData(30, 1.5)]
-    public void Weather_is_evaluated_at_the_given_step(int step, double expectedCold)
+    [InlineData(19.5, -23.3, 1, 1)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(39, -46.6, 2, 2)]
+    [InlineData(9.75, -11.65, 0.5, 0.5)]
+    [InlineData(5, 15, 0.26, 0)]
+    [InlineData(120, -90, 6.15, 3.86)]
+    public void Weather_derives_hundredth_factors_from_real_units(
+        double windSpeed, double temperature, double expectedWind, double expectedCold)
     {
-        IWeatherProvider provider = new WeatherProvider(Calm, Calm, new SineFunction(100, 50, 24, 0));
+        var weather = new Weather(0, windSpeed, temperature);
+
+        Assert.Equal(expectedWind, weather.WindStrength, 1e-9);
+        Assert.Equal(expectedCold, weather.ColdStrength, 1e-9);
+    }
+
+    [Theory]
+    [InlineData(-0.01, 0)]
+    [InlineData(120.01, 0)]
+    [InlineData(0, -90.01)]
+    [InlineData(0, 60.01)]
+    [InlineData(double.NaN, 0)]
+    public void Weather_rejects_values_outside_the_accepted_ranges(double windSpeed, double temperature)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Weather(0, windSpeed, temperature));
+    }
+
+    [Theory]
+    [InlineData(0, -5)]
+    [InlineData(6, -2)]
+    [InlineData(18, -8)]
+    [InlineData(30, -2)]
+    public void Weather_is_evaluated_at_the_given_step(int step, double expectedCelsius)
+    {
+        IWeatherProvider provider = new WeatherProvider(Calm, Calm, new SineFunction(-500, 300, 24, 0));
 
         var weather = provider.GetWeather(step);
 
-        Assert.Equal(expectedCold, weather.ColdStrength, 1e-9);
+        Assert.Equal(expectedCelsius, weather.TemperatureCelsius, 1e-9);
     }
 
     [Fact]
     public void The_same_step_always_returns_the_same_weather()
     {
         IWeatherProvider provider = new WeatherProvider(
-            new LinearFunction(0, 36000, 7), new SineFunction(100, 50, 13, 3), new StepFunction(50, 200, 100));
+            new LinearFunction(0, 36000, 7), new SineFunction(1000, 500, 13, 3), new StepFunction(-500, -2000, 100));
 
         Assert.Equal(provider.GetWeather(123), provider.GetWeather(123));
     }

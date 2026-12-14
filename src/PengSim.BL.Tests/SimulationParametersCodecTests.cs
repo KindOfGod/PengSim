@@ -25,8 +25,8 @@ public sealed class SimulationParametersCodecTests
         Seed = 42,
         SimulatedSteps = 7,
         WindDirection = new ConstantFunction(27150),
-        WindSpeed = new ConstantFunction(125),
-        Temperature = new ConstantFunction(80),
+        WindSpeed = new ConstantFunction(1225),
+        Temperature = new ConstantFunction(-3780),
     };
 
     private readonly ISimulationParametersCodec _codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
@@ -47,7 +47,7 @@ public sealed class SimulationParametersCodecTests
             SimulatedSteps = 1_000,
             WindDirection = new ConstantFunction(0),
             WindSpeed = new ConstantFunction(0),
-            Temperature = new ConstantFunction(100),
+            Temperature = new ConstantFunction(-2000),
         },
         ValidParameters with
         {
@@ -61,13 +61,13 @@ public sealed class SimulationParametersCodecTests
         ValidParameters with
         {
             WindDirection = new LinearFunction(-9000, 36000, 5),
-            WindSpeed = new StepFunction(100, 200, 3),
-            Temperature = new SineFunction(100, 50, 24, 0),
+            WindSpeed = new StepFunction(500, 2500, 3),
+            Temperature = new SineFunction(-500, 300, 24, 0),
         },
         ValidParameters with
         {
-            WindSpeed = new SineFunction(100, -100, 4, 2),
-            Temperature = new StepFunction(0, 200, 0),
+            WindSpeed = new SineFunction(1000, -1000, 4, 2),
+            Temperature = new StepFunction(0, -9000, 0),
         },
         ValidParameters with { WindDirection = new ConstantFunction(int.MinValue) },
         ValidParameters with { WindDirection = new ConstantFunction(int.MaxValue) },
@@ -76,12 +76,12 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<IEnvironmentFunction, string> EncodedTemperatures => new()
     {
         { new ConstantFunction(0), "0" },
-        { new ConstantFunction(100), "0z64" },
-        { new ConstantFunction(200), "0zC8" },
-        { new LinearFunction(100, -50, 500), "1z64zn32z1F4" },
-        { new SineFunction(100, 50, 24, 0), "2z64z32z18" },
-        { new SineFunction(100, 100, 24, 6), "2z64z64z18z6" },
-        { new StepFunction(100, 200, 0), "3z64zC8" },
+        { new ConstantFunction(500), "0z1F4" },
+        { new ConstantFunction(-500), "0zn1F4" },
+        { new LinearFunction(-1000, 300, 500), "1zn3E8z12Cz1F4" },
+        { new SineFunction(-500, 300, 24, 0), "2zn1F4z12Cz18" },
+        { new SineFunction(0, 300, 24, 6), "2z0z12Cz18z6" },
+        { new StepFunction(500, 2500, 0), "3z1F4z9C4" },
     };
 
     [Theory]
@@ -124,12 +124,12 @@ public sealed class SimulationParametersCodecTests
     [Fact]
     public void Decode_fills_omitted_trailing_coefficients_with_zero()
     {
-        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "2z64z32z18");
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "2zn1F4z12Cz18");
 
         var temperature = _codec.Decode(code).Temperature;
 
         Assert.Equal(EnvironmentFunctionKind.Sine, temperature.Kind);
-        Assert.Equal([100, 50, 24, 0], temperature.Coefficients);
+        Assert.Equal([-500, 300, 24, 0], temperature.Coefficients);
     }
 
     [Theory]
@@ -295,7 +295,7 @@ public sealed class SimulationParametersCodecTests
     [Fact]
     public void Decode_rejects_a_temperature_outside_its_range()
     {
-        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "0zC9");
+        var code = ReplaceSegment(_codec.Encode(ValidParameters), TemperatureSegment, "0z1771");
 
         Assert.ThrowsAny<ArgumentException>(() => _codec.Decode(code));
     }

@@ -8,7 +8,7 @@ namespace PengSim.BL.Tests;
 
 public sealed class WellbeingTests
 {
-    private static readonly Weather EastWind = new(90, 1, 1);
+    private static readonly Weather EastWind = FromFactors(90, 1, 1);
     private static readonly PenguinPosition Center = new(5, 5);
     private readonly IHexMap _map = new HexMap(12, 12, 12);
 
@@ -19,7 +19,7 @@ public sealed class WellbeingTests
     public void Shared_target_score_excludes_each_observer_and_its_wind_cover(ushort sight, int windSpeed)
     {
         var settings = new HuddleHyperparameters(2, 3, sight);
-        var weather = new Weather(90, windSpeed, 0.75);
+        var weather = FromFactors(90, windSpeed, 0.75);
         PenguinPosition[] positions = [new(6, 5), new(5, 6), new(8, 5), new(11, 5), new(6, 6), new(7, 4)];
         var occupied = positions.ToHashSet();
         var scores = new ConcurrentDictionary<PenguinPosition, long>();
@@ -39,7 +39,7 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(0, 1, 5);
         foreach (var bearing in new[] { 30, 90, 150, 210, 270, 330 })
         {
-            var weather = new Weather(bearing, 1, 1);
+            var weather = FromFactors(bearing, 1, 1);
             var occupied = new HashSet<PenguinPosition>();
             var baseline = HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather);
             for (ushort radius = 1; radius <= 5; radius++)
@@ -70,7 +70,7 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(0, 1, 1);
         var occupied = new HashSet<PenguinPosition> { new(6, 5) };
         Assert.Equal(HuddleScoring.Scale / 2, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind));
-        Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, new Weather(90, 0, 1)));
+        Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, FromFactors(90, 0, 1)));
     }
 
     [Theory]
@@ -82,7 +82,7 @@ public sealed class WellbeingTests
     public void Weather_multiplies_only_exposure(double wind, double cold, double expectedEmpty)
     {
         var settings = new HuddleHyperparameters(2, 2, 1);
-        var weather = new Weather(90, wind, cold);
+        var weather = FromFactors(90, wind, cold);
         var cells = new HashSet<PenguinPosition>();
         Assert.Equal(expectedEmpty * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather));
         var ring = new PenguinPosition[6];
@@ -95,9 +95,19 @@ public sealed class WellbeingTests
     public void Extreme_exposure_keeps_the_full_score_at_maximum_weights()
     {
         var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
-        var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), new Weather(90, 2, 2));
+        var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), FromFactors(90, 2, 2));
         // Five rings with six weighted cells each, plus 1.5 wind slots times (1 + 1/2 + ... + 1/5).
         Assert.Equal(-2L * ushort.MaxValue * (30 * HuddleScoring.Scale + 82200), score);
+    }
+
+    [Fact]
+    public void Harshest_accepted_weather_keeps_the_full_score_at_maximum_weights()
+    {
+        var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
+        var weather = new Weather(90, Weather.MaxWindSpeedMetersPerSecond, Weather.MinTemperatureCelsius);
+        var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), weather);
+        // 120 m/s is wind strength 6.15 and -90 °C is cold strength 3.86, so the factors exceed 2 without overflow.
+        Assert.Equal(-ushort.MaxValue * (7200L * 386 + 822L * 615), score);
     }
 
     [Fact]
@@ -224,7 +234,7 @@ public sealed class WellbeingTests
             : [Center, new(8, 5)];
         bird.PrepareMoves(positions.ToHashSet(), new Random(42), new());
         ISimulationStep step = new SimulationStep(_map, Array.AsReadOnly(positions));
-        var choice = bird.GetDesiredMoves(step, new Weather(180, 1, 1)).First;
+        var choice = bird.GetDesiredMoves(step, FromFactors(180, 1, 1)).First;
         var state = new double[3];
         bird.WriteState(state);
         Assert.Equal((double)stage, state[2]);
@@ -244,5 +254,15 @@ public sealed class WellbeingTests
         bird.PrepareMoves(positions.ToHashSet(), new Random(42), new());
         ISimulationStep step = new SimulationStep(map ?? _map, Array.AsReadOnly(positions));
         return bird.GetDesiredMoves(step, EastWind).First;
+    }
+
+    /// <summary>Creates the weather that has the given wind and cold strengths, where 1 is normal.</summary>
+    private static Weather FromFactors(double bearing, double windStrength, double coldStrength)
+    {
+        return new Weather(
+            bearing,
+            windStrength * Weather.NormalWindSpeedMetersPerSecond,
+            Weather.NoColdTemperatureCelsius
+            - coldStrength * (Weather.NoColdTemperatureCelsius - Weather.NormalTemperatureCelsius));
     }
 }

@@ -11,7 +11,7 @@ namespace PengSim.CLI.Tests;
 public sealed class RunOptionsReaderTests
 {
     /// <summary>Kind 1 on a 30-side map, seed 42, 20 steps, south wind, hyperparameters 2 1 15 4.</summary>
-    private const string BaseCode = "1Ey1Ey1Ey64y2y1z2z1zFz4y2Ay14y0z4650y0z64y0z64";
+    private const string BaseCode = "1Ey1Ey1Ey64y2y1z2z1zFz4y2Ay14y0z4650y0z1F4y0zn7D0";
 
     private static readonly string[] Logging = ["--log", "csv", "--log-interval", "5"];
 
@@ -19,16 +19,16 @@ public sealed class RunOptionsReaderTests
     [
         "--side-a", "30", "--side-b", "30", "--side-c", "30", "--penguins", "100",
         "--distribution", "centereduniform", "--steps", "20", "--seed", "42",
-        "--wind-direction", "constant:180", "--wind-speed", "constant:1", "--temperature", "constant:1",
+        "--wind-direction", "constant:180", "--wind-speed", "constant:5", "--temperature", "constant:-20",
     ];
 
     private readonly ISimulationParametersCodec _codec = new SimulationParametersCodec(new EnvironmentFunctionFactory());
 
     [Fact]
-    public void Omitted_weather_factors_use_normal_conditions()
+    public void Omitted_wind_speed_and_temperature_use_the_normal_weather()
     {
         var options = Read([.. Logging, .. Parameters[..^4], "--kind", "huddle"]);
-        Assert.Equal(BaseCode, _codec.Encode(options.Parameters));
+        Assert.Equal(BaseCode.Replace("y0z1F4y0zn7D0", "y0z79Ey0zn91A"), _codec.Encode(options.Parameters));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class RunOptionsReaderTests
     public void Kind_values_replace_only_the_given_hyperparameters_of_a_code()
     {
         // The same run with sight range 10 and forecast steps 2, so code values differ from the kind's defaults.
-        const string tunedCode = "1Ey1Ey1Ey64y2y1z2z1zAz2y2Ay14y0z4650y0z64y0z64";
+        const string tunedCode = "1Ey1Ey1Ey64y2y1z2z1zAz2y2Ay14y0z4650y0z1F4y0zn7D0";
         var options = Read([.. Logging, "--code", tunedCode, "--kind", "huddle,7"]);
         var expected = _codec.Decode(tunedCode);
         Assert.Equal(new HuddleHyperparameters(7, 1, 10, 2), options.Parameters.Hyperparameters);

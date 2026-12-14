@@ -8,12 +8,18 @@ namespace PengSim.CLI.Options;
 
 /// <inheritdoc />
 /// <param name="codec">Decodes the codes given with <c>--code</c>.</param>
-/// <param name="environmentSpec">Reads the wind and cold functions.</param>
+/// <param name="environmentSpec">Reads the wind and temperature functions.</param>
 /// <param name="kindOption">Reads the kind and its hyperparameter overrides from <c>--kind</c>.</param>
 internal sealed class ParameterOptionsReader(
     ISimulationParametersCodec codec, IEnvironmentFunctionSpec environmentSpec, IKindOption kindOption)
     : IParameterOptionsReader
 {
+    /// <summary>The wind speed used when <c>--wind-speed</c> is omitted, the normal weather in m/s.</summary>
+    private const string NormalWindSpeed = "constant:19.5";
+
+    /// <summary>The temperature used when <c>--temperature</c> is omitted, the normal weather in °C.</summary>
+    private const string NormalTemperature = "constant:-23.3";
+
     /// <inheritdoc />
     public ISimulationParameters Read(ICommandLineArguments arguments)
     {
@@ -30,8 +36,8 @@ internal sealed class ParameterOptionsReader(
             Seed = arguments.GetOptionalNumber<ushort>("seed") ?? (ushort)Random.Shared.Next(ushort.MaxValue + 1),
             SimulatedSteps = arguments.GetRequiredNumber<int>("steps"),
             WindDirection = environmentSpec.Parse("wind-direction", arguments.GetRequired("wind-direction")),
-            WindSpeed = ReadFactor(arguments, "wind-speed"),
-            Temperature = ReadFactor(arguments, "temperature"),
+            WindSpeed = ReadWeather(arguments, "wind-speed", NormalWindSpeed),
+            Temperature = ReadWeather(arguments, "temperature", NormalTemperature),
         };
         return Validated(parameters);
     }
@@ -66,9 +72,9 @@ internal sealed class ParameterOptionsReader(
         }
     }
 
-    private IEnvironmentFunction ReadFactor(ICommandLineArguments arguments, string name)
+    private IEnvironmentFunction ReadWeather(ICommandLineArguments arguments, string name, string normal)
     {
-        return environmentSpec.Parse(name, arguments.GetOptional(name) ?? "constant:1");
+        return environmentSpec.Parse(name, arguments.GetOptional(name) ?? normal);
     }
 
     private static ISimulationParameters WithHyperparameters(ISimulationParameters parameters, HuddleHyperparameters hyperparameters)

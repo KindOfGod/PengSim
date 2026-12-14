@@ -12,7 +12,7 @@ namespace PengSim.UI.Session;
 /// Each prompt shows its allowed range and repeats until the input is within it.
 /// Ranges that depend on earlier answers, such as side C and the population, are
 /// computed from those answers.
-/// Wind direction, wind strength, and cold strength are each asked as a function of the step,
+/// Wind direction, wind speed, and temperature are each asked as a function of the step,
 /// one field each, through <see cref="IEnvironmentFunctionForm"/>.
 /// The start distribution and the penguin kind are asked by number or name, such as "1" or "cluster".
 /// The last field asks how the run is logged and, with a log, every how many steps; both are returned next
@@ -31,8 +31,8 @@ internal sealed class SimulationParameterForm(IEnvironmentFunctionForm environme
     private const int MaxSideSum = ushort.MaxValue + 2;
 
     private static readonly EnvironmentQuantity WindDirection = new("Wind direction", "°");
-    private static readonly EnvironmentQuantity WindSpeed = new("Wind strength", "x", IsFactor: true);
-    private static readonly EnvironmentQuantity Temperature = new("Cold strength", "x", IsFactor: true);
+    private static readonly EnvironmentQuantity WindSpeed = new("Wind speed", "m/s");
+    private static readonly EnvironmentQuantity Temperature = new("Temperature", "°C");
 
     /// <inheritdoc />
     /// <remarks>Every prompt shows the answers given so far, one line per field.</remarks>

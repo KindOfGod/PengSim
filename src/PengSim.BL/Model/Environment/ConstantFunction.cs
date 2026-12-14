@@ -23,7 +23,7 @@ public sealed record ConstantFunction : IEnvironmentFunction
     public IReadOnlyList<int> Coefficients => [_valueHundredths];
 
     /// <summary>Creates a function that has the same value at every step.</summary>
-    /// <param name="valueHundredths">The value in hundredths of the variable's unit, for example 100 for a multiplier of 1.00.</param>
+    /// <param name="valueHundredths">The value in hundredths of the variable's unit, for example -2000 for -20.00 °C.</param>
     public ConstantFunction(int valueHundredths)
     {
         _valueHundredths = valueHundredths;

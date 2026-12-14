@@ -76,14 +76,6 @@ internal sealed class EnvironmentFunctionForm(IEnvironmentFunctionFactory factor
             return null;
         }
 
-        if (quantity.IsFactor && kind == EnvironmentFunctionKind.Constant)
-        {
-            var value = FormPrompt.AskParsed<int>(screen, title, entered, $"{quantity.Name} (0-2, Enter: 1)",
-                input => input.Length == 0 ? Weather.NormalHundredths : ParseFactor(input),
-                "Enter a factor from 0 to 2, such as 0.75.");
-            return value is { } factor ? factory.Create(kind, [factor]) : null;
-        }
-
         var coefficients = new List<int>();
         foreach (var coefficient in CoefficientsByKind[kind])
         {
@@ -107,7 +99,7 @@ internal sealed class EnvironmentFunctionForm(IEnvironmentFunctionFactory factor
 
     /// <summary>
     /// Describes the kind and the coefficients entered so far, such as
-    /// "Cold strength: sine, middle 1.00 x, swing 0.50 x".
+    /// "Temperature: sine, middle -5.00 °C, swing 3.00 °C".
     /// </summary>
     private static string Describe(
         EnvironmentQuantity quantity, EnvironmentFunctionKind kind, IReadOnlyList<int> coefficients)
@@ -122,10 +114,9 @@ internal sealed class EnvironmentFunctionForm(IEnvironmentFunctionFactory factor
     private static EnvironmentFunctionKind? AskKind(
         ISessionScreen screen, string title, EnvironmentQuantity quantity, IReadOnlyList<string> entered)
     {
-        var hint = quantity.IsFactor ? " (0-2, normal 1, Enter for constant)" : "";
-        return FormPrompt.AskParsed<EnvironmentFunctionKind>(screen, title, entered,
-            $"{quantity.Name}{hint}: 0 constant, 1 linear, 2 sine, 3 step",
-            input => quantity.IsFactor && input.Length == 0 ? EnvironmentFunctionKind.Constant : ParseKind(input), "Enter 0, 1, 2, or 3, or a name such as sine.");
+        return FormPrompt.AskParsed(screen, title, entered,
+            $"{quantity.Name} over time: 0 constant, 1 linear, 2 sine, 3 step",
+            ParseKind, "Enter 0, 1, 2, or 3, or a name such as sine.");
     }
 
     /// <summary>Asks for one coefficient, as a rounded value or as a whole number of steps within its range.</summary>
@@ -141,12 +132,6 @@ internal sealed class EnvironmentFunctionForm(IEnvironmentFunctionFactory factor
 
         var (min, max) = stepRange(enteredCoefficients, simulatedSteps);
         return FormPrompt.AskCount(screen, title, shown, coefficient.Label(quantity), min, max);
-    }
-
-    private static int? ParseFactor(string input)
-    {
-        var value = ParseStoredUnits(input);
-        return value is >= 0 and <= Weather.MaximumStrength * Weather.NormalHundredths ? value : null;
     }
 
     /// <summary>Parses a kind by number or name, ignoring case, or returns null for an unknown kind.</summary>
@@ -176,7 +161,7 @@ internal sealed class EnvironmentFunctionForm(IEnvironmentFunctionFactory factor
         return (int)decimal.Round(value * StoredUnitsPerValue, MidpointRounding.AwayFromZero);
     }
 
-    /// <summary>Formats stored units as the variable's value with its unit, such as "1.00 x".</summary>
+    /// <summary>Formats stored units as the variable's value with its unit, such as "-5.00 °C".</summary>
     private static string FormatValue(int storedUnits, EnvironmentQuantity quantity)
     {
         var value = storedUnits / StoredUnitsPerValue;

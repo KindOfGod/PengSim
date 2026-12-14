@@ -28,8 +28,8 @@ internal static class Usage
                                       optionally followed by hyperparameters (see below).
           --steps <n>                 Steps to simulate.
           --wind-direction <function> Direction the wind comes from, in degrees (0 = north, clockwise).
-          --wind-speed <function>     Wind factor 0-2 (0 = calm, default 1).
-          --temperature <function>    Cold factor 0-2 (higher = colder, default 1).
+          --wind-speed <function>     Wind speed in m/s. Default: 19.5 (normal).
+          --temperature <function>    Air temperature in °C. Default: -23.3 (normal).
           --seed <n>                  Seed from 0 to 65535. Default: random, kept in the parameter code.
 
         Hyperparameters, written after the kind and separated by commas, in this order. Values you leave off keep
@@ -49,8 +49,8 @@ internal static class Usage
         Examples:
           dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 \
             --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
-            --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:1 \
-            --temperature constant:1
+            --kind huddle --steps 10000 --wind-direction constant:180 --wind-speed constant:19.5 \
+            --temperature constant:-23.3
           dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 --code <code> \
             --kind huddle,3,1,12
         """;

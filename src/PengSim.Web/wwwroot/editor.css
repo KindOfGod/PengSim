@@ -133,26 +133,3 @@ small { display: block; color: var(--label); margin-top: 10px; font-size: 13px; 
   .subtitle { display: none; }
   .run, .birds { grid-template-columns: 1fr; }
 }
-.env input[type=range] {
-  grid-column: 1 / -1;
-  accent-color: var(--accent);
-  min-height: 24px;
-  margin: 0;
-  padding: 0;
-  cursor: pointer;
-}
-input:invalid { border-color: var(--error); }
-
-.factor-scale { grid-column: 1 / -1; margin-top: -8px; }
-.ticks { display: flex; justify-content: space-between; margin: 0 8px 4px; }
-.ticks i { width: 1px; height: 5px; background: var(--label); }
-.ticks i:nth-child(5n+1) { height: 9px; background: var(--accent); }
-.scale-labels {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--label);
-}
-.scale-labels > :nth-child(2) { color: var(--accent); font-weight: 600; }
-.scale-labels > :last-child { text-align: right; }

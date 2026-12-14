@@ -1,41 +1,93 @@
 namespace PengSim.BL.Model.Environment;
 
 /// <summary>
-/// The evaluated weather of one step, with the per-variable rules already applied.
+/// The evaluated weather of one step, in real units, with the exposure factors derived for scoring.
 /// It is computed once per step and passed to every penguin, and it is never stored in the history.
 /// </summary>
+/// <remarks>
+/// Scoring uses whole hundredths of two factors, where 1 means normal weather. Wind strength scales with the speed,
+/// so 0 m/s is calm and <see cref="NormalWindSpeedMetersPerSecond"/> is 1. Cold strength scales with the degrees
+/// below <see cref="NoColdTemperatureCelsius"/>, so <see cref="NormalTemperatureCelsius"/> is 1 and warmer air is 0.
+/// </remarks>
 public readonly record struct Weather
 {
+    /// <summary>The hundredths of a factor that represent normal weather.</summary>
     public const int NormalHundredths = 100;
-    public const int MaximumStrength = 2;
 
+    /// <summary>The wind speed that gives a wind strength of 1.</summary>
+    public const double NormalWindSpeedMetersPerSecond = 19.5;
+
+    /// <summary>The air temperature that gives a cold strength of 1.</summary>
+    public const double NormalTemperatureCelsius = -23.3;
+
+    /// <summary>The air temperature at and above which cold has no effect.</summary>
+    public const double NoColdTemperatureCelsius = 0;
+
+    /// <summary>The lowest accepted wind speed. Negative speeds are rejected rather than clamped.</summary>
+    public const double MinWindSpeedMetersPerSecond = 0;
+
+    /// <summary>The highest accepted wind speed, 432 km/h, above the strongest Antarctic katabatic winds.</summary>
+    public const double MaxWindSpeedMetersPerSecond = 120;
+
+    /// <summary>The lowest accepted temperature. The coldest temperature ever measured is -89.2 °C, in Antarctica.</summary>
+    public const double MinTemperatureCelsius = -90;
+
+    /// <summary>The highest accepted temperature.</summary>
+    public const double MaxTemperatureCelsius = 60;
+
+    /// <summary>Gets the direction the wind blows from, in degrees within [0, 360).</summary>
     public double WindDirectionDegrees { get; }
+
+    /// <summary>Gets the wind speed in meters per second.</summary>
+    public double WindSpeedMetersPerSecond { get; }
+
+    /// <summary>Gets the air temperature in degrees Celsius.</summary>
+    public double TemperatureCelsius { get; }
+
+    /// <summary>Gets the wind strength in whole hundredths, where 0 is calm and 100 is normal.</summary>
     internal int WindHundredths { get; }
+
+    /// <summary>Gets the cold strength in whole hundredths, where 0 is no cold and 100 is normal.</summary>
     internal int ColdHundredths { get; }
 
-    /// <summary>Wind exposure multiplier. Zero disables wind effects.</summary>
+    /// <summary>Gets the wind exposure multiplier that scoring uses. Zero disables wind effects.</summary>
     public double WindStrength => (double)WindHundredths / NormalHundredths;
 
-    /// <summary>Cold exposure multiplier. Larger values mean colder conditions.</summary>
+    /// <summary>Gets the cold exposure multiplier that scoring uses. Larger values mean colder conditions.</summary>
     public double ColdStrength => (double)ColdHundredths / NormalHundredths;
 
     /// <summary>Gets the upwind hex direction, numbered counterclockwise from east.
     /// The wind-from bearings of E, NE, NW, W, SW and SE are 90, 30, 330, 270, 210 and 150 degrees.</summary>
     public int UpwindDirection => (7 - (int)Math.Floor(WindDirectionDegrees / 60) % 6) % 6;
 
-    public Weather(double windDirectionDegrees, double windStrength, double coldStrength)
+    /// <summary>Creates the weather of one step from real measurements within the accepted ranges.</summary>
+    /// <param name="windDirectionDegrees">The direction the wind blows from, in degrees within [0, 360).</param>
+    /// <param name="windSpeedMetersPerSecond">The wind speed in meters per second.</param>
+    /// <param name="temperatureCelsius">The air temperature in degrees Celsius.</param>
+    public Weather(double windDirectionDegrees, double windSpeedMetersPerSecond, double temperatureCelsius)
     {
+        ThrowIfOutOfRange(windSpeedMetersPerSecond, MinWindSpeedMetersPerSecond, MaxWindSpeedMetersPerSecond,
+            nameof(windSpeedMetersPerSecond));
+        ThrowIfOutOfRange(temperatureCelsius, MinTemperatureCelsius, MaxTemperatureCelsius, nameof(temperatureCelsius));
+
         WindDirectionDegrees = windDirectionDegrees;
-        WindHundredths = ToHundredths(windStrength);
-        ColdHundredths = ToHundredths(coldStrength);
+        WindSpeedMetersPerSecond = windSpeedMetersPerSecond;
+        TemperatureCelsius = temperatureCelsius;
+        WindHundredths = ToHundredths(windSpeedMetersPerSecond / NormalWindSpeedMetersPerSecond);
+        var degreesBelowNoCold = Math.Max(0, NoColdTemperatureCelsius - temperatureCelsius);
+        ColdHundredths = ToHundredths(degreesBelowNoCold / (NoColdTemperatureCelsius - NormalTemperatureCelsius));
+    }
+
+    private static void ThrowIfOutOfRange(double value, double min, double max, string name)
+    {
+        if (!double.IsFinite(value) || value < min || value > max)
+        {
+            throw new ArgumentOutOfRangeException(name, value, $"Expected a value between {min} and {max}.");
+        }
     }
 
     private static int ToHundredths(double strength)
     {
-        if (!double.IsFinite(strength) || strength < 0 || strength > MaximumStrength)
-        {
-            throw new ArgumentOutOfRangeException(nameof(strength), strength, "Expected a factor between 0 and 2.");
-        }
         return (int)Math.Round(strength * NormalHundredths, MidpointRounding.AwayFromZero);
     }
 }

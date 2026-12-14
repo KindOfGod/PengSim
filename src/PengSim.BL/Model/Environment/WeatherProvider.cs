@@ -4,11 +4,13 @@ namespace PengSim.BL.Model.Environment;
 
 /// <inheritdoc />
 /// <remarks>
-/// Wind direction is wrapped into [0, 360). Wind and cold factors are rounded to hundredths for scoring and logging.
+/// Wind direction is wrapped into [0, 360). Wind speed and temperature are passed through unchanged,
+/// because <see cref="ISimulationParameters.Validate"/> already rejects values outside their ranges.
+/// <see cref="Weather"/> derives the exposure factors that scoring uses.
 /// </remarks>
 /// <param name="windDirection">The wind direction in degrees, any value.</param>
-/// <param name="windSpeed">The validated wind multiplier.</param>
-/// <param name="temperature">The validated cold multiplier.</param>
+/// <param name="windSpeed">The validated wind speed in meters per second.</param>
+/// <param name="temperature">The validated air temperature in degrees Celsius.</param>
 public sealed class WeatherProvider(
     IEnvironmentFunction windDirection,
     IEnvironmentFunction windSpeed,

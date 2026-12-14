@@ -3,7 +3,7 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Contracts;
 
 /// <summary>
-/// A deterministic environment value over simulation steps, such as wind or cold strength,
+/// A deterministic environment value over simulation steps, such as wind speed or temperature,
 /// described by a kind and the integer coefficients stored in the replay code.
 /// </summary>
 public interface IEnvironmentFunction

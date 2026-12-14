@@ -7,7 +7,9 @@ namespace PengSim.BL.Model.Environment;
 /// <remarks>
 /// Scoring uses whole hundredths of two factors, where 1 means normal weather. Wind strength scales with the speed,
 /// so 0 m/s is calm and <see cref="NormalWindSpeedMetersPerSecond"/> is 1. Cold strength scales with the degrees
-/// below <see cref="NoColdTemperatureCelsius"/>, so <see cref="NormalTemperatureCelsius"/> is 1 and warmer air is 0.
+/// below <see cref="NoColdTemperatureCelsius"/>, the lower end of the penguins' comfort zone, so
+/// <see cref="NormalTemperatureCelsius"/> is 1 and comfortable or warmer air is 0. The need for shelter is the cold
+/// strength capped at 1: wind only chills a bird as far as it needs shelter, so it has no effect in comfortable air.
 /// </remarks>
 public readonly record struct Weather
 {
@@ -20,8 +22,8 @@ public readonly record struct Weather
     /// <summary>The air temperature that gives a cold strength of 1.</summary>
     public const double NormalTemperatureCelsius = -23.3;
 
-    /// <summary>The air temperature at and above which cold has no effect.</summary>
-    public const double NoColdTemperatureCelsius = 0;
+    /// <summary>The lower end of the comfort zone (-10 to 20 °C): at and above it cold has no effect.</summary>
+    public const double NoColdTemperatureCelsius = -10;
 
     /// <summary>The lowest accepted wind speed. Negative speeds are rejected rather than clamped.</summary>
     public const double MinWindSpeedMetersPerSecond = 0;
@@ -50,6 +52,15 @@ public readonly record struct Weather
     /// <summary>Gets the cold strength in whole hundredths, where 0 is no cold and 100 is normal.</summary>
     internal int ColdHundredths { get; }
 
+    /// <summary>
+    /// Gets how much a bird needs shelter, in whole hundredths: the cold strength capped at 100, so 0 in comfortable
+    /// air and 100 at normal cold or colder.
+    /// </summary>
+    internal int ShelterNeedHundredths => Math.Min(ColdHundredths, NormalHundredths);
+
+    /// <summary>Gets the wind strength scaled by the need for shelter, in whole hundredths. It is 0 in comfortable air.</summary>
+    internal int FeltWindHundredths { get; }
+
     /// <summary>Gets the wind exposure multiplier that scoring uses. Zero disables wind effects.</summary>
     public double WindStrength => (double)WindHundredths / NormalHundredths;
 
@@ -76,6 +87,7 @@ public readonly record struct Weather
         WindHundredths = ToHundredths(windSpeedMetersPerSecond / NormalWindSpeedMetersPerSecond);
         var degreesBelowNoCold = Math.Max(0, NoColdTemperatureCelsius - temperatureCelsius);
         ColdHundredths = ToHundredths(degreesBelowNoCold / (NoColdTemperatureCelsius - NormalTemperatureCelsius));
+        FeltWindHundredths = ToHundredths((double)WindHundredths * ShelterNeedHundredths / (NormalHundredths * NormalHundredths));
     }
 
     private static void ThrowIfOutOfRange(double value, double min, double max, string name)

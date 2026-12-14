@@ -74,12 +74,15 @@ public sealed class WellbeingTests
     }
 
     [Theory]
-    [InlineData(0, 0, 0)]
-    [InlineData(1, 1, -15)]
-    [InlineData(2, 1, -18)]
-    [InlineData(1, 2, -27)]
-    [InlineData(0.5, 1.25, -16.5)]
-    public void Weather_multiplies_only_exposure(double wind, double cold, double expectedEmpty)
+    [InlineData(0, 0, 0, -12)]
+    [InlineData(1, 0, 0, -12)]
+    [InlineData(1, 0.5, -7.5, 1.5)]
+    [InlineData(1, 1, -15, 15)]
+    [InlineData(2, 1, -18, 15)]
+    [InlineData(1, 2, -27, 27)]
+    [InlineData(0.5, 1.25, -16.5, 18)]
+    public void Weather_sets_exposure_and_the_value_of_neighbors(double wind, double cold, double expectedEmpty,
+        double expectedFull)
     {
         var settings = new HuddleHyperparameters(2, 2, 1);
         var weather = FromFactors(90, wind, cold);
@@ -87,8 +90,7 @@ public sealed class WellbeingTests
         Assert.Equal(expectedEmpty * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather));
         var ring = new PenguinPosition[6];
         _map.GetNeighbors(Center, ring);
-        var fullReward = wind == 0 ? 12 : 15;
-        Assert.Equal(fullReward * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, ring.ToHashSet(), weather));
+        Assert.Equal(expectedFull * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, ring.ToHashSet(), weather));
     }
 
     [Fact]
@@ -106,8 +108,8 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
         var weather = new Weather(90, Weather.MaxWindSpeedMetersPerSecond, Weather.MinTemperatureCelsius);
         var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), weather);
-        // 120 m/s is wind strength 6.15 and -90 °C is cold strength 3.86, so the factors exceed 2 without overflow.
-        Assert.Equal(-ushort.MaxValue * (7200L * 386 + 822L * 615), score);
+        // 120 m/s is wind strength 6.15 and -90 °C is cold strength 6.02, so the factors exceed 2 without overflow.
+        Assert.Equal(-ushort.MaxValue * (7200L * 602 + 822L * 615), score);
     }
 
     [Fact]
@@ -128,24 +130,51 @@ public sealed class WellbeingTests
     }
 
     [Theory]
-    [InlineData(1, 1)]
-    [InlineData(2, 4)]
-    [InlineData(3, 4)]
-    public void Bird_stays_only_while_its_current_field_forecasts_a_positive_balance(int horizon, int stage)
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void Bird_stays_only_while_its_capped_wellbeing_forecasts_a_positive_balance(int horizon, bool stays)
     {
+        // Ten sheltered steps are capped at one sheltered field, 6. Two of six neighbors score -2 per step.
         IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 1, (ushort)horizon));
         var full = new PenguinPosition[6];
         _map.GetNeighbors(Center, full);
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < 10; i++)
         {
             bird.Settle(_map, Center, full.ToHashSet(), EastWind);
         }
-        bird.Settle(_map, Center, new HashSet<PenguinPosition> { Center }, EastWind);
-        var destination = Plan(bird, [Center]);
+        Assert.Equal(stays, Plan(bird, [Center, new(6, 5), new(4, 5)]) == Center);
+    }
+
+    [Fact]
+    public void Wellbeing_is_capped_at_one_sheltered_field_on_both_sides()
+    {
+        var settings = new HuddleHyperparameters(1, 0, 1);
+        IWellbeingPenguin bird = Create(settings);
+        var full = new PenguinPosition[6];
+        _map.GetNeighbors(Center, full);
         var state = new double[3];
+        for (var i = 0; i < 100; i++)
+        {
+            bird.Settle(_map, Center, full.ToHashSet(), EastWind);
+        }
         bird.WriteState(state);
-        Assert.Equal((double)stage, state[2]);
-        Assert.Equal(stage == 1, destination == Center);
+        Assert.Equal((double)HuddleScoring.ShelteredScore(settings) / HuddleScoring.Scale, state[0]);
+        for (var i = 0; i < 100; i++)
+        {
+            bird.Settle(_map, Center, new HashSet<PenguinPosition> { Center }, EastWind);
+        }
+        bird.WriteState(state);
+        Assert.Equal(-6d, state[0]);
+    }
+
+    [Fact]
+    public void Comfortable_air_makes_neighbors_cost_and_ignores_the_wind()
+    {
+        var settings = new HuddleHyperparameters(2, 2, 1);
+        var comfortable = FromFactors(90, 1, 0);
+        var upwindNeighbor = new HashSet<PenguinPosition> { new(6, 5) };
+        Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), comfortable));
+        Assert.Equal(-2 * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, upwindNeighbor, comfortable));
     }
 
     [Fact]

@@ -551,3 +551,14 @@ The dimensionless 0–2 inputs are replaced by real units again in the whole flo
 Why: the functions describe real weather over time. Factors were hard to relate to measurements, and the codes no longer matched observed values. Mapping them in `Weather` keeps the inputs readable and the scoring untouched.
 
 The 0–2 cap is gone. The physical ranges bound the factors at 6.15 for wind and 3.86 for cold. The wind gain fits in `int` and scores use `long`, which a test checks at maximum weights. Random draws are unchanged. Codes from the factor version decode as physical values again. For example, `0z64y0z64` now means 1 m/s and 1 °C, so replace it with `0z79Ey0zn91A` for normal weather. Logs use `env_wind_speed` and `env_temp` again.
+
+## Comfort zone, weather-dependent neighbor value and capped wellbeing
+
+Penguins are comfortable between −10 and 20 °C. Cold strength now counts the degrees below −10 °C, divided by 13.3 so that the normal −23.3 °C stays 1. A neighbor is worth X × (N + K − 1), where N is K capped at 1: −X in comfortable air, +X at normal cold and +X × K in harsher cold. The wind part is multiplied by N, so wind has no effect in comfortable air. Wellbeing is clamped to ± the score of a fully occupied field in normal weather (`HuddleScoring.ShelteredScore`).
+
+Why: in comfortable air every field scored at least zero, so birds stayed put in a frozen huddle instead of spreading out. A negative neighbor value makes them disperse, and without wind effects they do not drift. Uncapped wellbeing banked thousands of steps of comfort, so birds ignored a turn for the worse for just as long. It also froze normal huddles, because front birds never ran out of credit. Raising the neighbor value beyond normal cold keeps edge fields near zero in harsh cold. Without it every edge field was negative, and edge birds shuffled back and forth instead of moving to the lee side.
+
+Evaluation from a ready-made huddle (400 birds, 400×50×50 map, change at step 2000, 2 seeds). Normal weather: one huddle with 99% of the birds that drifts 2.9 cells per 100 steps (0.02 before), and 30–44% of the front birds reach the back within 300 steps. Calm: the huddle stays and stops drifting. Double wind: drift 3.8. Double cold: a tighter huddle drifting 1.3. Wind direction change: the drift follows within 25 steps. 0 °C or 30 °C: the birds disperse within 300 steps and do not drift. Back to normal cold: contacts rise from 0.2 to 3.0 per bird within 300 steps. A cap of 2 fields stretched the huddle, and 4 fields froze it after about 2000 steps. From a spread-out start, groups still merge slowly (17–20 groups after 6000 steps on a 2000-cell map), as before.
+
+Random draws are unchanged, but the scoring changed, so existing codes replay different runs.
+

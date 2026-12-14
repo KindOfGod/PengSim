@@ -89,10 +89,11 @@ public sealed class WeatherProviderTests
     [Theory]
     [InlineData(19.5, -23.3, 1, 1)]
     [InlineData(0, 0, 0, 0)]
-    [InlineData(39, -46.6, 2, 2)]
-    [InlineData(9.75, -11.65, 0.5, 0.5)]
+    [InlineData(19.5, -10, 1, 0)]
+    [InlineData(39, -36.6, 2, 2)]
+    [InlineData(9.75, -16.65, 0.5, 0.5)]
     [InlineData(5, 15, 0.26, 0)]
-    [InlineData(120, -90, 6.15, 3.86)]
+    [InlineData(120, -90, 6.15, 6.02)]
     public void Weather_derives_hundredth_factors_from_real_units(
         double windSpeed, double temperature, double expectedWind, double expectedCold)
     {

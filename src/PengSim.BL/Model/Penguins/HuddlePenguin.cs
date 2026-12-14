@@ -6,7 +6,8 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// Kind 1, the huddle rule. A bird accumulates wellbeing from the shelter of its field. It stays, or steps to a
+/// Kind 1, the huddle rule. A bird accumulates wellbeing from the shelter of its field, capped on both sides so that
+/// a long comfortable or cold spell does not delay its reaction to new weather. It stays, or steps to a
 /// neighbor, while its forecast stays positive. Otherwise it gathers first and then follows the group edge: outside a
 /// crowd it heads for any better cell next to a visible bird; in a crowd it only accepts cells that keep its wellbeing
 /// positive and else follows the group edge downwind. Without either it explores a free neighbor in its seeded
@@ -22,12 +23,16 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
 
     /// <summary>The most cells a visible-bird buffer may hold on the stack, 4 KB, before it is rented instead.</summary>
     private const int MaxStackCells = 1024;
+
+    /// <summary>The wellbeing cap, in steps on the best sheltered field.</summary>
+    private const int WellbeingCapFields = 1;
     private static readonly IReadOnlyList<string> Columns =
         Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
     private readonly Dictionary<PenguinPosition, long> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
     private ConcurrentDictionary<PenguinPosition, long>? _targetScores;
+    private readonly long _wellbeingCap = WellbeingCapFields * HuddleScoring.ShelteredScore(hyperparameters);
     private long _wellbeing;
     private long _lastScore;
     private PlanningStage _stage;
@@ -56,7 +61,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     void IWellbeingPenguin.Settle(IHexMap map, PenguinPosition current, IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
         _lastScore = HuddleScoring.FieldScore(hyperparameters, map, current, current, occupied, weather);
-        _wellbeing += _lastScore;
+        _wellbeing = Math.Clamp(_wellbeing + _lastScore, -_wellbeingCap, _wellbeingCap);
     }
 
     private protected override DesiredMoves RankMoves(ISimulationStep start, Weather weather)
@@ -208,7 +213,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private long LeewardBonus(ShelterContext context, PenguinPosition target)
     {
         var (map, _, observer, occupied, weather, _) = context;
-        if (weather.WindHundredths == 0 || hyperparameters.WindWeight == 0)
+        if (weather.FeltWindHundredths == 0 || hyperparameters.WindWeight == 0)
         {
             return 0;
         }
@@ -263,7 +268,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private static PenguinPosition? FollowGroupEdge(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
     {
         var (map, _, current, occupied, weather, _) = context;
-        if (weather.WindHundredths == 0)
+        if (weather.FeltWindHundredths == 0)
         {
             return null;
         }
@@ -407,7 +412,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private bool HasExposureContrast(Weather weather)
     {
         // Without a weight that applies, every field has the same exposure.
-        return hyperparameters.NeighborWeight != 0 || (hyperparameters.WindWeight != 0 && weather.WindHundredths != 0);
+        return hyperparameters.NeighborWeight != 0 || (hyperparameters.WindWeight != 0 && weather.FeltWindHundredths != 0);
     }
 
     private bool HasVisibleNeighbor(ShelterContext context, ReadOnlySpan<PenguinPosition> neighbors)

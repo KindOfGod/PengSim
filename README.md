@@ -23,17 +23,18 @@ Weather is entered in real units: wind direction in degrees, wind speed in m/s (
 Scoring derives two factors from these values once per step:
 
 - Wind strength W = wind speed / 19.5 m/s. Calm air gives 0 and 39 m/s gives 2.
-- Cold strength K = degrees below 0 °C / 23.3. 0 °C and warmer give 0, −46.6 °C gives 2 and −90 °C gives 3.86.
+- Cold strength K = degrees below −10 °C / 13.3. Penguins are comfortable between −10 and 20 °C, so −10 °C and warmer give 0, −23.3 °C gives 1, −36.6 °C gives 2 and −90 °C gives 6.02.
+- Shelter need N = K capped at 1. Wind only chills a bird as far as it needs shelter: the felt wind is W × N.
 
-A bird starts with zero wellbeing and adds the score of its actual cell after each move. For each of the first five rings within sight, divide each contribution by the distance d.
+A bird starts with zero wellbeing and adds the score of its actual cell after each move. Wellbeing is capped on both sides at the score of a fully occupied field in normal weather, so a bird that was comfortable or cold for a long time reacts within a few steps when the weather changes. For each of the first five rings within sight, divide each contribution by the distance d.
 
 | Contribution before distance weighting | Occupied | Empty or off the map |
 | --- | ---: | ---: |
-| Each slot | +X | −X × K |
-| Extra for the upwind slot | +Y | −Y × W |
-| Extra for each immediate flank on that ring | +Y / 4 | −Y × W / 4 |
+| Each slot | +X × (N + K − 1) | −X × K |
+| Extra for the upwind slot | +Y × N | −Y × W × N |
+| Extra for each immediate flank on that ring | +Y × N / 4 | −Y × W × N / 4 |
 
-X is the neighbor weight and Y is the wind weight. K = 0 removes the empty-slot cold penalty. W = 0 disables all wind effects, including the leeward preference and downwind edge step. At 2 the corresponding penalty doubles. Shelter rewards stay fixed.
+X is the neighbor weight and Y is the wind weight. A neighbor is worth −X in comfortable air, +X at normal cold and +X × K in harsher cold, where it offsets the larger penalty of an empty slot. In comfortable air the birds therefore spread out and wander, and the wind has no effect. In cold air they huddle, and the birds on the windward edge, which score worst, leave first, so the huddle moves slowly downwind. W × N = 0, calm or comfortable air, disables all wind effects, including the leeward preference and downwind edge step.
 
 Every step including placement must stay in range. The factors are rounded to hundredths for scoring only. The display and the logs (`env_wind_speed`, `env_temp`) show the real values.
 

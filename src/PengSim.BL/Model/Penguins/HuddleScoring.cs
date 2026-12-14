@@ -34,10 +34,25 @@ internal static class HuddleScoring
             return score;
         }
 
-        var wind = context.Weather.WindHundredths > 0
+        var wind = context.Weather.FeltWindHundredths > 0
             ? context.Map.GetRingTriplet(cell, context.Weather.UpwindDirection, (ushort)distance)
             : default;
         return score - OccupancyDelta(weights, context.Weather, context.Current, wind) * (RingScale / distance);
+    }
+
+    /// <summary>
+    /// Returns the score of a field whose every slot within sight is occupied, in normal weather: the best field a bird
+    /// can usually find.
+    /// </summary>
+    public static long ShelteredScore(HuddleHyperparameters hyperparameters)
+    {
+        var score = 0L;
+        for (var distance = 1; distance <= Math.Min((int)hyperparameters.SightRange, Rings); distance++)
+        {
+            var slots = 6L * distance * FrontParts * hyperparameters.NeighborWeight + (long)WindParts * hyperparameters.WindWeight;
+            score += slots * Weather.NormalHundredths * (RingScale / distance);
+        }
+        return score;
     }
 
     /// <summary>
@@ -48,7 +63,7 @@ internal static class HuddleScoring
         IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
         var score = 0L;
-        var windy = weather.WindHundredths > 0 && hyperparameters.WindWeight > 0;
+        var windy = weather.FeltWindHundredths > 0 && hyperparameters.WindWeight > 0;
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * Rings];
         for (ushort distance = 1; distance <= Math.Min((int)hyperparameters.SightRange, Rings); distance++)
         {
@@ -56,7 +71,7 @@ internal static class HuddleScoring
             var wind = windy ? map.GetRingTriplet(cell, weather.UpwindDirection, distance) : default;
             // Start with every slot exposed, including off-map cells.
             var sum = -6L * distance * FrontParts * hyperparameters.NeighborWeight * weather.ColdHundredths
-                      - (long)WindParts * hyperparameters.WindWeight * weather.WindHundredths;
+                      - (long)WindParts * hyperparameters.WindWeight * weather.FeltWindHundredths;
             foreach (var neighbor in ring[..count])
             {
                 if (neighbor != observer && occupied.Contains(neighbor) &&
@@ -74,8 +89,11 @@ internal static class HuddleScoring
     private static long OccupancyDelta(HuddleHyperparameters weights, Weather weather, PenguinPosition bird,
         (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) wind)
     {
-        var delta = (long)FrontParts * weights.NeighborWeight * (Weather.NormalHundredths + weather.ColdHundredths);
-        var windGain = weights.WindWeight * (Weather.NormalHundredths + weather.WindHundredths);
+        // A neighbor is worth -1 slot in comfortable air, rising to +1 at normal cold and to +cold strength beyond,
+        // so it offsets an empty slot's penalty in harsh cold too.
+        var crowdValue = weather.ShelterNeedHundredths + weather.ColdHundredths - Weather.NormalHundredths;
+        var delta = (long)FrontParts * weights.NeighborWeight * (crowdValue + weather.ColdHundredths);
+        var windGain = weights.WindWeight * (weather.ShelterNeedHundredths + weather.FeltWindHundredths);
         if (bird == wind.Front)
         {
             return delta + FrontParts * windGain;

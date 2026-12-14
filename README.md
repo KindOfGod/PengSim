@@ -139,16 +139,16 @@ $$
 If $W > 0$ and the penguin is in a crowd, the edge step is
 
 $$
-e = \arg\max \{\, \pi(n) : n \in N,\ \pi(n) > 0,\ \exists\, m \in C : \operatorname{dist}(n, m) = 1 \,\}
+e = \arg\max \{\, \pi(n) : n \in N,\ \pi(n) > 0,\ \exists\, m \in C : \mathrm{dist}(n, m) = 1 \,\}
 $$
 
 Otherwise there is no edge step.
 
 **2 · Shelter.** This stage applies only if $X > 0$, or if $Y > 0$ and $W > 0$. The penguin is *gathering* ($g$) when it has no edge step.
 
-The targets are the free cells $c$ with $\operatorname{dist}(p, c) \le s$ next to a penguin within sight of $p$. That penguin must have a neighbor within sight of $p$ unless $g$ holds.
+The targets are the free cells $c$ with $\mathrm{dist}(p, c) \le s$ next to a penguin within sight of $p$. That penguin must have a neighbor within sight of $p$ unless $g$ holds.
 
-Each target is scored with all penguins counted, $F_\varnothing$, minus the contribution of $p$, since $p$ leaves its cell. Here $d_c = \operatorname{dist}(p, c)$, and $\omega_p$ is $p$'s upwind weight on ring $d_c$ of $c$, or 0 if $p$ is not an upwind slot of $c$:
+Each target is scored with all penguins counted, $F_\varnothing$, minus the contribution of $p$, since $p$ leaves its cell. Here $d_c = \mathrm{dist}(p, c)$, and $\omega_p$ is $p$'s upwind weight on ring $d_c$ of $c$, or 0 if $p$ is not an upwind slot of $c$:
 
 $$
 \tilde F(c) = F_\varnothing(c) - [d_c \le D]\,\frac{1}{d_c}\Big(X(1+K) + [W>0]\,\omega_p\,Y(1+W)\Big)
@@ -163,7 +163,7 @@ $$
 A target is eligible if $\tilde F(c) > F_p(p)$ and, unless $g$ holds, $\mathrm{ok}(\tilde F(c))$. The chosen target $c^\ast$ minimizes this tuple in lexicographic order:
 
 $$
-\Big(\, [\neg\,\mathrm{ok}(\tilde F(c))],\ -\big(\tilde F(c) + L(c)\big),\ \operatorname{dist}(p, c),\ c_Q,\ c_R \,\Big)
+\Big(\, [\neg\,\mathrm{ok}(\tilde F(c))],\ -\big(\tilde F(c) + L(c)\big),\ \mathrm{dist}(p, c),\ c_Q,\ c_R \,\Big)
 $$
 
 The penguin steps to the free neighbor $n \in N$ with the smallest Euclidean distance $\lVert n - c^\ast \rVert$, so the list is $[n, p]$.

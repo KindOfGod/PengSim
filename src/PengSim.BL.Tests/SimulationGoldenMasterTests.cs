@@ -9,14 +9,10 @@ using PengSim.BL.Serialization;
 
 namespace PengSim.BL.Tests;
 
-/// <summary>
-/// Golden-master tests: each scenario runs a whole simulation and hashes every frame's positions and every
-/// penguin's logged state after every step. The expected hashes were recorded with the simulation code before
-/// the simple rewrite, so any change in behavior, including the order of random draws, fails these tests.
-/// </summary>
+/// <summary>Pins whole runs by hashing all positions and penguin states, recorded before the simple rewrite.</summary>
 public sealed class SimulationGoldenMasterTests
 {
-    /// <summary>The recorded scenarios by name. Together they reach every planning stage of the huddle rule.</summary>
+    /// <summary>The scenarios; together they reach every planning stage.</summary>
     private static readonly Dictionary<string, SimulationParameters> Scenarios = new()
     {
         ["center_uniform"] = Parameters(PenguinKind.CenterApproaching, 6, 7, 5, 40, PenguinDistribution.Uniform, 30),
@@ -98,7 +94,7 @@ public sealed class SimulationGoldenMasterTests
         };
     }
 
-    /// <summary>Runs the scenario step by step and hashes all positions and, after each step, all penguin states.</summary>
+    /// <summary>Runs the scenario and hashes every frame.</summary>
     private static string RunAndHash(SimulationParameters parameters)
     {
         using var engine = new SimulationEngine(

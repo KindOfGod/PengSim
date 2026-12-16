@@ -3,26 +3,15 @@ using PengSim.BL.Model.Environment;
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// Rates how warm a cell is for a huddle penguin: positive means the penguin warms up there, negative means it
-/// cools down.
+/// Rates how warm a field is: open gaps and wind on the five surrounding rings cost warmth, and birds there give
+/// shelter. Ring d counts 1/d², so closer rings count more.
 /// </summary>
-/// <remarks>
-/// The rating looks at the <see cref="Rings"/> rings of cells around the cell, whatever the penguin's sight range.
-/// Ring d counts 1/d², so close neighbors matter most. Every ring starts fully exposed:
-/// <list type="bullet">
-/// <item>Cold: each of the 6·d cells on the ring is an open gap.</item>
-/// <item>Wind: the ring's cell straight upwind counts fully and its two side cells a quarter each. Off-map cells
-/// stay exposed.</item>
-/// </list>
-/// Each bird on the ring closes its gap and adds warmth. A bird on the upwind cell or a side cell also
-/// blocks the wind there and adds extra warmth. Without wind or wind weight the wind part is zero.
-/// </remarks>
 internal static class HuddleScoring
 {
-    /// <summary>The number of rings around a cell that count for its rating.</summary>
+    /// <summary>The number of rings around a field that count, whatever the sight range.</summary>
     public const int Rings = 5;
 
-    /// <summary>How much each of the two side cells of a ring's upwind cell counts, relative to the upwind cell.</summary>
+    /// <summary>How much each side cell of a ring's upwind cell counts; the upwind cell counts fully.</summary>
     public const double FlankWeight = 0.25;
 
     /// <summary>Returns the weight of ring <paramref name="distance"/>: 1 / distance².</summary>
@@ -31,16 +20,7 @@ internal static class HuddleScoring
         return 1.0 / (distance * distance);
     }
 
-    /// <summary>
-    /// Rates <paramref name="cell"/> in <paramref name="state"/> for a penguin with <paramref name="settings"/>.
-    /// </summary>
-    /// <param name="settings">The penguin's weights.</param>
-    /// <param name="state">Where all birds stand, and the weather.</param>
-    /// <param name="cell">The cell to rate.</param>
-    /// <param name="without">
-    /// A bird that is left out, or null. A penguin that rates another cell leaves itself out, because it would
-    /// leave its current cell to go there.
-    /// </param>
+    /// <summary>Rates the field, leaving out the bird <paramref name="without"/>.</summary>
     public static double FieldScore(HuddleHyperparameters settings, StepState state, PenguinPosition cell,
         PenguinPosition? without = null)
     {
@@ -52,10 +32,8 @@ internal static class HuddleScoring
         var score = 0.0;
         for (ushort distance = 1; distance <= Rings; distance++)
         {
-            // Start fully exposed: every cell of the ring is a cold gap.
+            // Start fully exposed, then let every other bird close its gap.
             var ringScore = -6 * distance * settings.NeighborWeight * weather.ColdStrength;
-
-            // Every bird on the ring closes its gap.
             var count = map.GetRing(cell, distance, ring);
             foreach (var bird in ring[..count])
             {
@@ -78,10 +56,8 @@ internal static class HuddleScoring
     }
 
     /// <summary>
-    /// Rates <paramref name="cell"/> as if <paramref name="bird"/> were not there, like
-    /// <c>FieldScore(settings, state, cell, without: bird)</c>. Many penguins rate the same cells in a step, so
-    /// the full rating of each cell is computed once, shared through <see cref="StepState.FieldScores"/>, and
-    /// only the bird's own share is taken away.
+    /// Same as <c>FieldScore(settings, state, cell, without: bird)</c>, but reuses the shared full score of the
+    /// field and only subtracts the bird's share.
     /// </summary>
     public static double FieldScoreWithout(HuddleHyperparameters settings, StepState state, PenguinPosition cell,
         PenguinPosition bird)
@@ -89,7 +65,6 @@ internal static class HuddleScoring
         var fullScore = state.FieldScores.GetOrAdd(cell,
             static (target, arguments) => FieldScore(arguments.settings, arguments.state, target), (settings, state));
 
-        // The bird only counted if it stood on one of the rated rings.
         var (map, _, _, weather) = state;
         var distance = map.Distance(cell, bird);
         if (distance == 0 || distance > Rings)
@@ -103,10 +78,7 @@ internal static class HuddleScoring
         return fullScore - BirdShelter(settings, weather, bird, windward) * RingWeight(distance);
     }
 
-    /// <summary>
-    /// Sums the wind slots of one ring: the upwind cell counts fully and each side cell a quarter. A slot gives +1
-    /// when another bird stands there and −wind strength when it is open or off the map.
-    /// </summary>
+    /// <summary>Returns the wind cover of one ring: +1 per sheltered slot, −wind strength per open or off-map slot.</summary>
     private static double WindCover((PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) windward,
         PenguinPosition? without, IReadOnlySet<PenguinPosition> occupied, double windStrength)
     {
@@ -118,10 +90,7 @@ internal static class HuddleScoring
         }
     }
 
-    /// <summary>
-    /// How much one bird on a ring adds: it cancels the cold of its gap and adds a fixed reward. A bird on the
-    /// upwind cell or a side cell does the same for the wind, a side cell a quarter as strongly.
-    /// </summary>
+    /// <summary>Returns the warmth one bird on a ring adds; it adds more on the upwind cell or its sides.</summary>
     private static double BirdShelter(HuddleHyperparameters settings, Weather weather, PenguinPosition bird,
         (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) windward)
     {

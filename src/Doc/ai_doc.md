@@ -563,3 +563,7 @@ Over time the simulation core had grown layer by layer, so it was rewritten from
 
 With 3000 birds for 200 steps the rewrite takes 1.3 to 1.6 s against 1.3 s before; the small extra allocations cost little.
 
+## 2026-12-16 — Four-step huddle code and short comments
+
+`HuddlePenguin.RankMoves` now shows the four decisions directly: rate the nearby fields (`RateNearbyFields`), look into the distance for a better field (`FindBetterField`), walk along the huddle edge (`FindEdgeStep`), or take a random step. Each is a short named method, and the edge step is computed before the distant search because it makes the search pickier. Comments in the rewritten core are cut to one or two sentence summaries. The golden-master hashes are unchanged.
+

@@ -2,10 +2,7 @@ using PengSim.BL.Contracts;
 
 namespace PengSim.BL.Model.Penguins;
 
-/// <summary>
-/// The base of every penguin kind. A kind must say how it ranks its moves. It can also use randomness
-/// (<see cref="PrepareStep"/>) or remember how the step went (<see cref="Settle"/>); by default it does neither.
-/// </summary>
+/// <summary>The base of every penguin kind; a kind ranks its moves and may optionally draw randomness or settle.</summary>
 public abstract class Penguin(ushort id) : IPenguin
 {
     /// <inheritdoc />
@@ -35,15 +32,15 @@ public abstract class Penguin(ushort id) : IPenguin
         Settle(state);
     }
 
-    /// <summary>See <see cref="IPenguin.PrepareStep"/>. Draws nothing by default.</summary>
+    /// <summary>Draws nothing by default.</summary>
     private protected virtual void PrepareStep(Random random)
     {
     }
 
-    /// <summary>See <see cref="IPenguin.GetDesiredMoves"/>.</summary>
+    /// <summary>Ranks the moves, best first, ending with the current cell.</summary>
     private protected abstract IReadOnlyList<PenguinPosition> RankMoves(StepState state);
 
-    /// <summary>See <see cref="IPenguin.Settle"/>. Does nothing by default.</summary>
+    /// <summary>Does nothing by default.</summary>
     private protected virtual void Settle(StepState state)
     {
     }

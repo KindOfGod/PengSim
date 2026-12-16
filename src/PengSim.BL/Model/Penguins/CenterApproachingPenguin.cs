@@ -20,11 +20,7 @@ public sealed class CenterApproachingPenguin : Penguin
         return RankMovesTowardCenterForDemo(state);
     }
 
-    /// <summary>
-    /// Ranks the current cell and its neighbors by their hex distance to the center, nearest first.
-    /// On equal hex distance the penguin prefers to stay, then the straight-line nearer cell, then the
-    /// earlier neighbor. So it only ever moves to a cell that is strictly closer to the center.
-    /// </summary>
+    /// <summary>Ranks its cell and neighbors by distance to the center; on ties it prefers to stay.</summary>
     private IReadOnlyList<PenguinPosition> RankMovesTowardCenterForDemo(StepState state)
     {
         var map = state.Map;
@@ -32,7 +28,6 @@ public sealed class CenterApproachingPenguin : Penguin
         var neighbors = new PenguinPosition[6];
         var count = map.GetNeighbors(here, neighbors);
 
-        // OrderBy is stable, so equally ranked neighbors keep their neighbor order.
         return neighbors[..count].Append(here)
             .OrderBy(cell => map.Distance(cell, map.Center))
             .ThenBy(cell => cell == here ? 0 : 1)

@@ -14,9 +14,14 @@ internal static class HuddleScoring
     public const int FrontParts = 4;
     private const int WindParts = FrontParts + 2;
 
-    /// <summary>Scale each part by a multiple of all five distances so quarter weights stay exact.</summary>
-    private const int RingScale = 60;
+    /// <summary>Common denominator of the squared distances 1, 4, 9, 16 and 25.</summary>
+    private const int RingScale = 3600;
     public const int Scale = RingScale * FrontParts * Weather.NormalHundredths;
+
+    public static int RingWeight(int distance)
+    {
+        return RingScale / (distance * distance);
+    }
 
     /// <summary>Share the full target score and remove the observer's contribution as it vacates its cell.</summary>
     public static long TargetScore(HuddleHyperparameters weights, ShelterContext context, PenguinPosition cell,
@@ -29,7 +34,7 @@ internal static class HuddleScoring
         }, (weights, context));
 
         var distance = context.Map.Distance(cell, context.Current);
-        if (distance == 0 || distance > Rings || distance > weights.SightRange)
+        if (distance == 0 || distance > Rings)
         {
             return score;
         }
@@ -37,7 +42,7 @@ internal static class HuddleScoring
         var wind = context.Weather.WindHundredths > 0
             ? context.Map.GetRingTriplet(cell, context.Weather.UpwindDirection, (ushort)distance)
             : default;
-        return score - OccupancyDelta(weights, context.Weather, context.Current, wind) * (RingScale / distance);
+        return score - OccupancyDelta(weights, context.Weather, context.Current, wind) * RingWeight(distance);
     }
 
     /// <summary>
@@ -50,7 +55,7 @@ internal static class HuddleScoring
         var score = 0L;
         var windy = weather.WindHundredths > 0 && hyperparameters.WindWeight > 0;
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * Rings];
-        for (ushort distance = 1; distance <= Math.Min((int)hyperparameters.SightRange, Rings); distance++)
+        for (ushort distance = 1; distance <= Rings; distance++)
         {
             var count = map.GetRing(cell, distance, ring);
             var wind = windy ? map.GetRingTriplet(cell, weather.UpwindDirection, distance) : default;
@@ -59,13 +64,12 @@ internal static class HuddleScoring
                       - (long)WindParts * hyperparameters.WindWeight * weather.WindHundredths;
             foreach (var neighbor in ring[..count])
             {
-                if (neighbor != observer && occupied.Contains(neighbor) &&
-                    (observer is null || map.Distance(observer.Value, neighbor) <= hyperparameters.SightRange))
+                if (neighbor != observer && occupied.Contains(neighbor))
                 {
                     sum += OccupancyDelta(hyperparameters, weather, neighbor, wind);
                 }
             }
-            score += sum * (RingScale / distance);
+            score += sum * RingWeight(distance);
         }
         return score;
     }

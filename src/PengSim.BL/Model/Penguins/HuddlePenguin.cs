@@ -28,7 +28,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private readonly Dictionary<PenguinPosition, long> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
     private ConcurrentDictionary<PenguinPosition, long>? _targetScores;
-    private long _wellbeing;
+    private Int128 _wellbeing;
     private long _lastScore;
     private PlanningStage _stage;
 
@@ -203,7 +203,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
 
     /// <summary>
     /// Returns the wind weight times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
-    /// the weighted rings within sight. Without wind or wind weight it is zero.
+    /// the five influence rings. Without wind or wind weight it is zero.
     /// </summary>
     private long LeewardBonus(ShelterContext context, PenguinPosition target)
     {
@@ -216,11 +216,11 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
         var upwindDirection = weather.UpwindDirection;
         var downwindDirection = (upwindDirection + 3) % 6;
         var balance = 0L;
-        for (ushort distance = 1; distance <= Math.Min(HuddleScoring.Rings, (int)hyperparameters.SightRange); distance++)
+        for (ushort distance = 1; distance <= HuddleScoring.Rings; distance++)
         {
             var upwind = map.GetRingTriplet(target, upwindDirection, distance);
             var downwind = map.GetRingTriplet(target, downwindDirection, distance);
-            balance += (Cover(upwind) - Cover(downwind)) * (HuddleScoring.Scale / (HuddleScoring.FrontParts * distance));
+            balance += (Cover(upwind) - Cover(downwind)) * HuddleScoring.RingWeight(distance) * Weather.NormalHundredths;
         }
         return Math.Max(0, balance) * hyperparameters.WindWeight;
 

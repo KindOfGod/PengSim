@@ -8,6 +8,9 @@ namespace PengSim.BL.Tests;
 
 public sealed class WellbeingTests
 {
+    // Sum of 6d / d² neighbor slots and of 1.5 / d² wind slots over the five rings.
+    private const long NeighborSlots = 6L * 137 * HuddleScoring.Scale / 60;
+    private const long WindSlots = 3L * 5269 * HuddleScoring.Scale / (2 * 3600);
     private static readonly Weather EastWind = new(90, 1, 1);
     private static readonly PenguinPosition Center = new(5, 5);
     private readonly IHexMap _map = new HexMap(12, 12, 12);
@@ -36,7 +39,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Wind_cover_counts_each_flank_at_one_quarter_on_every_ring()
     {
-        var settings = new HuddleHyperparameters(0, 1, 5);
+        var settings = new HuddleHyperparameters(0, 1, 1);
         foreach (var bearing in new[] { 30, 90, 150, 210, 270, 330 })
         {
             var weather = new Weather(bearing, 1, 1);
@@ -50,7 +53,7 @@ public sealed class WellbeingTests
                 Assert.NotEqual(cells.Left, cells.Right);
                 occupied.Clear();
                 occupied.Add(front);
-                var fullChange = 2 * HuddleScoring.Scale / radius;
+                var fullChange = 2 * HuddleScoring.Scale / (radius * radius);
                 Assert.Equal(baseline + fullChange, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather));
                 foreach (var flank in new[] { cells.Left!.Value, cells.Right!.Value })
                 {
@@ -65,30 +68,38 @@ public sealed class WellbeingTests
     }
 
     [Fact]
+    public void Field_influence_reaches_ring_five_and_stops_before_ring_six_with_short_sight()
+    {
+        var settings = new HuddleHyperparameters(1, 0, 1);
+        var occupied = new HashSet<PenguinPosition> { Center, new(10, 5), new(11, 5) };
+        var score = HuddleScoring.FieldScore(settings, _map, Center, Center, occupied, new Weather(90, 0, 0));
+        Assert.Equal(HuddleScoring.Scale / 25, score);
+    }
+
+    [Fact]
     public void Direct_cover_with_open_flanks_retains_half_the_wind_weight()
     {
         var settings = new HuddleHyperparameters(0, 1, 1);
-        var occupied = new HashSet<PenguinPosition> { new(6, 5) };
-        Assert.Equal(HuddleScoring.Scale / 2, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind));
+        var occupied = new HashSet<PenguinPosition> { new(6, 5), new(7, 5), new(8, 5), new(9, 5), new(10, 5) };
+        Assert.Equal(WindSlots / 3, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind));
         Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, new Weather(90, 0, 1)));
     }
 
     [Theory]
-    [InlineData(0, 0, 0)]
-    [InlineData(1, 1, -15)]
-    [InlineData(2, 1, -18)]
-    [InlineData(1, 2, -27)]
-    [InlineData(0.5, 1.25, -16.5)]
-    public void Weather_multiplies_only_exposure(double wind, double cold, double expectedEmpty)
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(1, 2)]
+    [InlineData(0.5, 1.25)]
+    public void Weather_multiplies_only_exposure(double wind, double cold)
     {
         var settings = new HuddleHyperparameters(2, 2, 1);
         var weather = new Weather(90, wind, cold);
         var cells = new HashSet<PenguinPosition>();
-        Assert.Equal(expectedEmpty * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather));
-        var ring = new PenguinPosition[6];
-        _map.GetNeighbors(Center, ring);
-        var fullReward = wind == 0 ? 12 : 15;
-        Assert.Equal(fullReward * HuddleScoring.Scale, HuddleScoring.FieldScore(settings, _map, Center, null, ring.ToHashSet(), weather));
+        var expectedEmpty = -2 * (NeighborSlots * cold + WindSlots * wind);
+        Assert.Equal(expectedEmpty, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather));
+        var fullReward = 2 * (NeighborSlots + (wind == 0 ? 0 : WindSlots));
+        Assert.Equal(fullReward, HuddleScoring.FieldScore(settings, _map, Center, null, FullInfluenceArea(), weather));
     }
 
     [Fact]
@@ -96,8 +107,7 @@ public sealed class WellbeingTests
     {
         var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
         var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), new Weather(90, 2, 2));
-        // Five rings with six weighted cells each, plus 1.5 wind slots times (1 + 1/2 + ... + 1/5).
-        Assert.Equal(-2L * ushort.MaxValue * (30 * HuddleScoring.Scale + 82200), score);
+        Assert.Equal(-2L * ushort.MaxValue * (NeighborSlots + WindSlots), score);
     }
 
     [Fact]
@@ -109,12 +119,15 @@ public sealed class WellbeingTests
         bird.Settle(_map, Center, others, EastWind);
         var state = new double[3];
         bird.WriteState(state);
-        Assert.Equal(new double[] { -2, -1, 0 }, state);
+        var initialScore = state[1];
+        Assert.True(initialScore < 0);
+        Assert.Equal(2 * initialScore, state[0]);
         others.Remove(new(4, 5));
         others.Add(new(6, 5));
         bird.Settle(_map, Center, others, EastWind);
         bird.WriteState(state);
-        Assert.Equal(new double[] { -1, 1, 0 }, state);
+        Assert.Equal(initialScore + 2, state[1], 10);
+        Assert.Equal(3 * initialScore + 2, state[0], 10);
     }
 
     [Theory]
@@ -124,11 +137,10 @@ public sealed class WellbeingTests
     public void Bird_stays_only_while_its_current_field_forecasts_a_positive_balance(int horizon, int stage)
     {
         IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 1, (ushort)horizon));
-        var full = new PenguinPosition[6];
-        _map.GetNeighbors(Center, full);
+        var full = FullInfluenceArea();
         for (var i = 0; i < 3; i++)
         {
-            bird.Settle(_map, Center, full.ToHashSet(), EastWind);
+            bird.Settle(_map, Center, full, EastWind);
         }
         bird.Settle(_map, Center, new HashSet<PenguinPosition> { Center }, EastWind);
         var destination = Plan(bird, [Center]);
@@ -142,7 +154,7 @@ public sealed class WellbeingTests
     public void Safe_local_neighbor_precedes_group_search()
     {
         IWellbeingPenguin bird = Create(new HuddleHyperparameters(0, 1, 1));
-        Assert.Equal(new PenguinPosition(5, 6), Plan(bird, [Center, new(6, 6)]));
+        Assert.Equal(new PenguinPosition(5, 6), Plan(bird, [Center, new(6, 6), new(7, 6)]));
         var state = new double[3];
         bird.WriteState(state);
         Assert.Equal(1d, state[2]);
@@ -232,6 +244,13 @@ public sealed class WellbeingTests
         {
             Assert.Equal(new PenguinPosition(6, 6), choice);
         }
+    }
+
+    private IReadOnlySet<PenguinPosition> FullInfluenceArea()
+    {
+        var cells = new PenguinPosition[_map.CountCellsInRadius(5)];
+        var count = _map.GetCellsInRadius(Center, 5, cells);
+        return cells[..count].ToHashSet();
     }
 
     private static IWellbeingPenguin Create(HuddleHyperparameters hyperparameters)

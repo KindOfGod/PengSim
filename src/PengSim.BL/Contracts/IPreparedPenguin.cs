@@ -8,5 +8,5 @@ internal interface IPreparedPenguin : IPenguin
 {
     /// <summary>Uses the frozen occupancy and shared target scores for this step and draws tie breakers in ID order.</summary>
     void PrepareMoves(IReadOnlySet<PenguinPosition> occupied, Random random,
-        ConcurrentDictionary<PenguinPosition, long> targetScores);
+        ConcurrentDictionary<PenguinPosition, double> targetScores);
 }

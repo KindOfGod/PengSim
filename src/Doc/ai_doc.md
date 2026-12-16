@@ -543,3 +543,9 @@ WindSpeed and Temperature remain the parameter and API keys. The last two replay
 Evaluated factors are rounded to hundredths once per step. The integer score scale is 24000 for exact hundredths and quarter weights across five rings. Scores, cache entries and rankings use 64-bit integers to accommodate maximum weights. The shared target calculation removes both the observer's reward and the cancelled exposure penalty. No random draws changed.
 
 The web editor's constant wind and cold sliders move in tenths, with 21 ticks from 0 to 2. The labels mark calm to storm and comfortable to extremely cold, with normal at 1. Numeric inputs retain hundredths so loading a code preserves finer values.
+
+## Fixed five-ring influence and inverse-square weighting
+
+Local forecasts, settlement, cached shelter scores and the leeward bonus now use all five rings around the evaluated cell for every sight range Z. The deciding bird excludes itself. Z still controls which birds and targets it can discover. Each occupied or exposed slot at hex distance d contributes its weight divided by d². A full ring contains 6d slots, so its total neighbor contribution now decreases in proportion to 1/d.
+
+Field scores, cached target scores and accumulated wellbeing use double precision in simulation units. On each ring, the upwind cell contributes +1 when occupied or −W when exposed, including off-map cells. Each flank contributes a quarter of its own value. The wind term is their weighted sum times Y/d², and is zero in calm weather. Rounding can affect close decisions and accumulate over long runs. Existing huddle codes can produce different scores and movements with the new rule. Replays remain deterministic and the random draw order is unchanged.

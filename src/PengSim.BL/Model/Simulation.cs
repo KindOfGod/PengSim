@@ -153,7 +153,7 @@ internal sealed class Simulation : ISimulation
     {
         if (_preparedPenguins.Length > 0)
         {
-            var targetScores = new ConcurrentDictionary<PenguinPosition, long>();
+            var targetScores = new ConcurrentDictionary<PenguinPosition, double>();
             foreach (var penguin in _preparedPenguins)
             {
                 penguin.PrepareMoves(_occupiedCells, _random, targetScores);

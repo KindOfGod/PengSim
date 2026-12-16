@@ -25,11 +25,11 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private static readonly IReadOnlyList<string> Columns =
         Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
-    private readonly Dictionary<PenguinPosition, long> _candidateScores = new();
+    private readonly Dictionary<PenguinPosition, double> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
-    private ConcurrentDictionary<PenguinPosition, long>? _targetScores;
-    private long _wellbeing;
-    private long _lastScore;
+    private ConcurrentDictionary<PenguinPosition, double>? _targetScores;
+    private double _wellbeing;
+    private double _lastScore;
     private PlanningStage _stage;
 
     /// <inheritdoc />
@@ -38,14 +38,14 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     /// <inheritdoc />
     public override void WriteState(Span<double> values)
     {
-        values[0] = (double)_wellbeing / HuddleScoring.Scale;
-        values[1] = (double)_lastScore / HuddleScoring.Scale;
+        values[0] = _wellbeing;
+        values[1] = _lastScore;
         values[2] = (int)_stage;
     }
 
     /// <inheritdoc />
     void IPreparedPenguin.PrepareMoves(IReadOnlySet<PenguinPosition> occupied, Random random,
-        ConcurrentDictionary<PenguinPosition, long> targetScores)
+        ConcurrentDictionary<PenguinPosition, double> targetScores)
     {
         _occupied = occupied;
         _targetScores = targetScores;
@@ -129,16 +129,16 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     }
 
     /// <summary>Whether staying on a field with this score for the forecast horizon keeps wellbeing positive.</summary>
-    private bool SustainsWellbeing(long score)
+    private bool SustainsWellbeing(double score)
     {
-        return _wellbeing + (long)hyperparameters.ForecastSteps * score > 0;
+        return _wellbeing + hyperparameters.ForecastSteps * score > 0;
     }
 
     /// <summary>
     /// Scores the free cells within sight that border a visible group, meaning a bird with another bird next to it.
     /// With <paramref name="includeLoneBirds"/> the cells around single birds count as well.
     /// </summary>
-    private Dictionary<PenguinPosition, long> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
+    private Dictionary<PenguinPosition, double> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
     {
         var capacity = VisibleBirdCapacity(context);
         if (capacity <= MaxStackCells)
@@ -160,7 +160,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     }
 
     /// <summary>Prefer recovery, then leeward shelter, distance and finally coordinates for deterministic ties.</summary>
-    private PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, long> targets, bool gathering)
+    private PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, double> targets, bool gathering)
     {
         PenguinPosition? best = null;
         var bestRank = (1, -context.CurrentScore, 0, (ushort)0, (ushort)0);
@@ -205,7 +205,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     /// Returns the wind weight times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
     /// the five influence rings. Without wind or wind weight it is zero.
     /// </summary>
-    private long LeewardBonus(ShelterContext context, PenguinPosition target)
+    private double LeewardBonus(ShelterContext context, PenguinPosition target)
     {
         var (map, _, observer, occupied, weather, _) = context;
         if (weather.WindHundredths == 0 || hyperparameters.WindWeight == 0)
@@ -215,18 +215,18 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
 
         var upwindDirection = weather.UpwindDirection;
         var downwindDirection = (upwindDirection + 3) % 6;
-        var balance = 0L;
+        var balance = 0.0;
         for (ushort distance = 1; distance <= HuddleScoring.Rings; distance++)
         {
             var upwind = map.GetRingTriplet(target, upwindDirection, distance);
             var downwind = map.GetRingTriplet(target, downwindDirection, distance);
-            balance += (Cover(upwind) - Cover(downwind)) * HuddleScoring.RingWeight(distance) * Weather.NormalHundredths;
+            balance += (Cover(upwind) - Cover(downwind)) * HuddleScoring.RingWeight(distance);
         }
         return Math.Max(0, balance) * hyperparameters.WindWeight;
 
-        int Cover((PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) cells)
+        double Cover((PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) cells)
         {
-            return HuddleScoring.FrontParts * Present(cells.Front) + Present(cells.Left) + Present(cells.Right);
+            return Present(cells.Front) + HuddleScoring.FlankWeight * (Present(cells.Left) + Present(cells.Right));
         }
 
         int Present(PenguinPosition? cell)
@@ -315,7 +315,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private int RankSustainingNeighbors(IHexMap map, ReadOnlySpan<PenguinPosition> freeNeighbors, PenguinPosition current,
         IReadOnlySet<PenguinPosition> occupied, Weather weather, Span<PenguinPosition?> choices)
     {
-        Span<(long NegativeScore, int Index)> sustaining = stackalloc (long, int)[6];
+        Span<(double NegativeScore, int Index)> sustaining = stackalloc (double, int)[6];
         var count = 0;
         for (var index = 0; index < freeNeighbors.Length; index++)
         {
@@ -335,7 +335,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     }
 
     /// <summary>Scores the free cells within sight next to <paramref name="visibleBirds"/>, the other birds within sight.</summary>
-    private Dictionary<PenguinPosition, long> CollectGroupEdgeTargets(ShelterContext context,
+    private Dictionary<PenguinPosition, double> CollectGroupEdgeTargets(ShelterContext context,
         ReadOnlySpan<PenguinPosition> visibleBirds, bool includeLoneBirds)
     {
         var (map, _, current, occupied, _, _) = context;

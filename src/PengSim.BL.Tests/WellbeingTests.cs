@@ -9,8 +9,8 @@ namespace PengSim.BL.Tests;
 public sealed class WellbeingTests
 {
     // Sum of 6d / d² neighbor slots and of 1.5 / d² wind slots over the five rings.
-    private const long NeighborSlots = 6L * 137 * HuddleScoring.Scale / 60;
-    private const long WindSlots = 3L * 5269 * HuddleScoring.Scale / (2 * 3600);
+    private const double NeighborSlots = 6 * (1 + 1.0 / 2 + 1.0 / 3 + 1.0 / 4 + 1.0 / 5);
+    private const double WindSlots = 1.5 * (1 + 1.0 / 4 + 1.0 / 9 + 1.0 / 16 + 1.0 / 25);
     private static readonly Weather EastWind = new(90, 1, 1);
     private static readonly PenguinPosition Center = new(5, 5);
     private readonly IHexMap _map = new HexMap(12, 12, 12);
@@ -25,13 +25,13 @@ public sealed class WellbeingTests
         var weather = new Weather(90, windSpeed, 0.75);
         PenguinPosition[] positions = [new(6, 5), new(5, 6), new(8, 5), new(11, 5), new(6, 6), new(7, 4)];
         var occupied = positions.ToHashSet();
-        var scores = new ConcurrentDictionary<PenguinPosition, long>();
+        var scores = new ConcurrentDictionary<PenguinPosition, double>();
         foreach (var observer in positions)
         {
             var context = new ShelterContext(_map, positions, observer, occupied, weather, 0);
             var others = positions.Where(cell => cell != observer).ToHashSet();
             var expected = HuddleScoring.FieldScore(settings, _map, Center, null, others, weather);
-            Assert.Equal(expected, HuddleScoring.TargetScore(settings, context, Center, scores));
+            Assert.Equal(expected, HuddleScoring.TargetScore(settings, context, Center, scores), 12);
         }
         Assert.Single(scores);
     }
@@ -53,15 +53,15 @@ public sealed class WellbeingTests
                 Assert.NotEqual(cells.Left, cells.Right);
                 occupied.Clear();
                 occupied.Add(front);
-                var fullChange = 2 * HuddleScoring.Scale / (radius * radius);
-                Assert.Equal(baseline + fullChange, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather));
+                var fullChange = 2.0 / (radius * radius);
+                Assert.Equal(baseline + fullChange, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather), 12);
                 foreach (var flank in new[] { cells.Left!.Value, cells.Right!.Value })
                 {
                     Assert.Equal(radius, _map.Distance(Center, flank));
                     Assert.Equal(1, _map.Distance(front, flank));
                     occupied.Clear();
                     occupied.Add(flank);
-                    Assert.Equal(baseline + fullChange / 4, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather));
+                    Assert.Equal(baseline + fullChange / 4, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather), 12);
                 }
             }
         }
@@ -73,7 +73,7 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(1, 0, 1);
         var occupied = new HashSet<PenguinPosition> { Center, new(10, 5), new(11, 5) };
         var score = HuddleScoring.FieldScore(settings, _map, Center, Center, occupied, new Weather(90, 0, 0));
-        Assert.Equal(HuddleScoring.Scale / 25, score);
+        Assert.Equal(1.0 / 25, score);
     }
 
     [Fact]
@@ -81,8 +81,19 @@ public sealed class WellbeingTests
     {
         var settings = new HuddleHyperparameters(0, 1, 1);
         var occupied = new HashSet<PenguinPosition> { new(6, 5), new(7, 5), new(8, 5), new(9, 5), new(10, 5) };
-        Assert.Equal(WindSlots / 3, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind));
+        Assert.Equal(WindSlots / 3, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind), 12);
         Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, new Weather(90, 0, 1)));
+    }
+
+    [Fact]
+    public void Missing_front_and_off_map_flanks_contribute_exposure_on_their_own_rings()
+    {
+        IHexMap line = new HexMap(6, 1, 1);
+        var settings = new HuddleHyperparameters(0, 1, 1);
+        var occupied = new HashSet<PenguinPosition> { new(1, 0), new(3, 0) };
+        // At double wind the two exposed flanks cost one per ring. An occupied front offsets that cost.
+        var score = HuddleScoring.FieldScore(settings, line, new(0, 0), null, occupied, new Weather(90, 2, 0));
+        Assert.Equal(-3 * (1.0 / 4 + 1.0 / 16 + 1.0 / 25), score, 12);
     }
 
     [Theory]
@@ -97,9 +108,9 @@ public sealed class WellbeingTests
         var weather = new Weather(90, wind, cold);
         var cells = new HashSet<PenguinPosition>();
         var expectedEmpty = -2 * (NeighborSlots * cold + WindSlots * wind);
-        Assert.Equal(expectedEmpty, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather));
+        Assert.Equal(expectedEmpty, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather), 12);
         var fullReward = 2 * (NeighborSlots + (wind == 0 ? 0 : WindSlots));
-        Assert.Equal(fullReward, HuddleScoring.FieldScore(settings, _map, Center, null, FullInfluenceArea(), weather));
+        Assert.Equal(fullReward, HuddleScoring.FieldScore(settings, _map, Center, null, FullInfluenceArea(), weather), 12);
     }
 
     [Fact]
@@ -107,7 +118,7 @@ public sealed class WellbeingTests
     {
         var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
         var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), new Weather(90, 2, 2));
-        Assert.Equal(-2L * ushort.MaxValue * (NeighborSlots + WindSlots), score);
+        Assert.Equal(-2 * ushort.MaxValue * (NeighborSlots + WindSlots), score, 8);
     }
 
     [Fact]
@@ -126,8 +137,8 @@ public sealed class WellbeingTests
         others.Add(new(6, 5));
         bird.Settle(_map, Center, others, EastWind);
         bird.WriteState(state);
-        Assert.Equal(initialScore + 2, state[1], 10);
-        Assert.Equal(3 * initialScore + 2, state[0], 10);
+        Assert.Equal(initialScore + 2, state[1], 12);
+        Assert.Equal(3 * initialScore + 2, state[0], 12);
     }
 
     [Theory]

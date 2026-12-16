@@ -1,9 +1,6 @@
-using PengSim.BL.Contracts;
-using PengSim.BL.Model.Environment;
-
 namespace PengSim.BL.Model.Penguins;
 
-/// <summary>A penguin that steps toward the center of the map whenever a closer cell is free.</summary>
+/// <summary>A demo penguin that steps toward the center of the map whenever a closer cell is free.</summary>
 public sealed class CenterApproachingPenguin : Penguin
 {
     /// <inheritdoc />
@@ -18,36 +15,28 @@ public sealed class CenterApproachingPenguin : Penguin
     {
     }
 
-    private protected override DesiredMoves RankMoves(ISimulationStep start, Weather weather)
+    private protected override IReadOnlyList<PenguinPosition> RankMoves(StepState state)
     {
-        return RankMovesTowardCenterForDemo(start.Positions[Id - 1], start.Map);
+        return RankMovesTowardCenterForDemo(state);
     }
 
-    private static DesiredMoves RankMovesTowardCenterForDemo(PenguinPosition current, IHexMap map)
+    /// <summary>
+    /// Ranks the current cell and its neighbors by their hex distance to the center, nearest first.
+    /// On equal hex distance the penguin prefers to stay, then the straight-line nearer cell, then the
+    /// earlier neighbor. So it only ever moves to a cell that is strictly closer to the center.
+    /// </summary>
+    private IReadOnlyList<PenguinPosition> RankMovesTowardCenterForDemo(StepState state)
     {
-        Span<PenguinPosition> cells = stackalloc PenguinPosition[7];
-        var count = map.GetNeighbors(current, cells[..6]);
-        cells[count++] = current;
+        var map = state.Map;
+        var here = PositionIn(state);
+        var neighbors = new PenguinPosition[6];
+        var count = map.GetNeighbors(here, neighbors);
 
-        var center = map.Center;
-        Span<(int Distance, int StayPriority, long SquaredDistance, int Index)> ranks =
-            stackalloc (int, int, long, int)[7];
-        for (var index = 0; index < count; index++)
-        {
-            var cell = cells[index];
-            var stayPriority = cell == current ? 0 : 1;
-            var distance = map.Distance(cell, center);
-            ranks[index] = (distance, stayPriority, map.SquaredEuclideanDistance(cell, center), index);
-        }
-
-        ranks[..count].Sort();
-        Span<PenguinPosition?> choices = stackalloc PenguinPosition?[7];
-        choices.Clear();
-        for (var index = 0; index < count; index++)
-        {
-            choices[index] = cells[ranks[index].Index];
-        }
-
-        return (choices[0], choices[1], choices[2], choices[3], choices[4], choices[5], choices[6]);
+        // OrderBy is stable, so equally ranked neighbors keep their neighbor order.
+        return neighbors[..count].Append(here)
+            .OrderBy(cell => map.Distance(cell, map.Center))
+            .ThenBy(cell => cell == here ? 0 : 1)
+            .ThenBy(cell => map.SquaredEuclideanDistance(cell, map.Center))
+            .ToList();
     }
 }

@@ -1,35 +1,46 @@
-using System.Collections.Concurrent;
-using System.Buffers;
 using PengSim.BL.Contracts;
-using PengSim.BL.Model.Environment;
 
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// Kind 1, the huddle rule. A bird accumulates wellbeing from the shelter of its field. It stays, or steps to a
-/// neighbor, while its forecast stays positive. Otherwise it gathers first and then follows the group edge: outside a
-/// crowd it heads for any better cell next to a visible bird; in a crowd it only accepts cells that keep its wellbeing
-/// positive and else follows the group edge downwind. Without either it explores a free neighbor in its seeded
-/// direction order.
+/// Kind 1, the huddle rule. A penguin collects warmth ("wellbeing") from where it stands, rated by
+/// <see cref="HuddleScoring.FieldScore"/>. Each step it asks, in this order:
+/// <list type="number">
+/// <item>Will I stay warm enough here? Then stay.</item>
+/// <item>Am I boxed in? Then stay.</item>
+/// <item>Is a free neighbor cell warm enough? Then go to the best one.</item>
+/// <item>Is there a warmer free spot next to a visible group? Then walk toward it (shelter).</item>
+/// <item>Do I stand in a crowd? Then walk downwind along the group's edge (edge following).</item>
+/// <item>Otherwise walk to any free neighbor (exploring).</item>
+/// </list>
 /// </summary>
-internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparameters) : Penguin(id), IWellbeingPenguin
+internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters settings) : Penguin(id)
 {
-    /// <summary>The radius in which a bird counts the others to decide whether it stands in a crowd.</summary>
+    /// <summary>The radius in which a penguin counts the others to decide whether it stands in a crowd.</summary>
     private const int CrowdRadius = 2;
 
-    /// <summary>The number of other birds within <see cref="CrowdRadius"/> from which a bird follows the group edge.</summary>
+    /// <summary>From this many other penguins within <see cref="CrowdRadius"/> on, a penguin stands in a crowd.</summary>
     private const int MinimumCrowd = 8;
 
-    /// <summary>The most cells a visible-bird buffer may hold on the stack, 4 KB, before it is rented instead.</summary>
-    private const int MaxStackCells = 1024;
-    private static readonly IReadOnlyList<string> Columns =
-        Array.AsReadOnly(new[] { "wellbeing", "field_score", "planning_stage" });
+    /// <summary>Guards the downwind comparison in <see cref="FollowGroupEdge"/> against floating-point noise.</summary>
+    private const double ProjectionTolerance = 1e-9;
+
+    /// <summary>The names of the values <see cref="WriteState"/> logs.</summary>
+    private static readonly IReadOnlyList<string> Columns = ["wellbeing", "field_score", "planning_stage"];
+
+    /// <summary>
+    /// The six neighbor directions in the order the penguin tries them. It is shuffled every step, so a penguin
+    /// has no favorite direction when several cells are equally good.
+    /// </summary>
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
-    private readonly Dictionary<PenguinPosition, double> _candidateScores = new();
-    private IReadOnlySet<PenguinPosition>? _occupied;
-    private ConcurrentDictionary<PenguinPosition, double>? _targetScores;
+
+    /// <summary>The sum of all field scores the penguin has stood on so far.</summary>
     private double _wellbeing;
+
+    /// <summary>The field score of the cell the penguin ended the last step on.</summary>
     private double _lastScore;
+
+    /// <summary>Which rule decided the last move, logged for analysis.</summary>
     private PlanningStage _stage;
 
     /// <inheritdoc />
@@ -43,172 +54,233 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
         values[2] = (int)_stage;
     }
 
-    /// <inheritdoc />
-    void IPreparedPenguin.PrepareMoves(IReadOnlySet<PenguinPosition> occupied, Random random,
-        ConcurrentDictionary<PenguinPosition, double> targetScores)
+    private protected override void PrepareStep(Random random)
     {
-        _occupied = occupied;
-        _targetScores = targetScores;
         random.Shuffle(_directions);
     }
 
-    /// <inheritdoc />
-    void IWellbeingPenguin.Settle(IHexMap map, PenguinPosition current, IReadOnlySet<PenguinPosition> occupied, Weather weather)
+    /// <summary>Adds the warmth of the cell the penguin ended the step on to its wellbeing.</summary>
+    private protected override void Settle(StepState state)
     {
-        _lastScore = HuddleScoring.FieldScore(hyperparameters, map, current, current, occupied, weather);
+        _lastScore = HuddleScoring.FieldScore(settings, state, PositionIn(state));
         _wellbeing += _lastScore;
     }
 
-    private protected override DesiredMoves RankMoves(ISimulationStep start, Weather weather)
+    private protected override IReadOnlyList<PenguinPosition> RankMoves(StepState state)
     {
-        var occupied = _occupied ?? throw new InvalidOperationException("Prepare moves before planning.");
-        var map = start.Map;
-        var current = start.Positions[Id - 1];
+        var here = PositionIn(state);
+        var scoreHere = HuddleScoring.FieldScore(settings, state, here);
         _stage = PlanningStage.Local;
-        var currentScore = HuddleScoring.FieldScore(hyperparameters, map, current, current, occupied, weather);
-        if (SustainsWellbeing(currentScore))
+
+        // 1. Warm enough here: stay.
+        if (StaysWarm(scoreHere))
         {
-            return (current, null, null, null, null, null, null);
+            return [here];
         }
 
-        Span<PenguinPosition> freeBuffer = stackalloc PenguinPosition[6];
-        var freeNeighbors = CollectFreeNeighbors(map, current, occupied, freeBuffer);
-        if (freeNeighbors.IsEmpty)
+        // 2. No free neighbor: stay.
+        var free = FreeNeighbors(state, here);
+        if (free.Count == 0)
         {
-            return (current, null, null, null, null, null, null);
+            return [here];
         }
 
-        Span<PenguinPosition?> choices = stackalloc PenguinPosition?[7];
-        choices.Clear();
-        var safeCount = RankSustainingNeighbors(map, freeNeighbors, current, occupied, weather, choices);
-        if (safeCount > 0)
+        // 3. Some free neighbors are warm enough: try them best first, else stay.
+        var warmNeighbors = WarmNeighbors(state, here, free);
+        if (warmNeighbors.Count > 0)
         {
-            choices[safeCount] = current;
-            return ToDesiredMoves(choices);
+            return [..warmNeighbors, here];
         }
 
-        var context = new ShelterContext(map, start.Positions, current, occupied, weather, currentScore);
-        var edgeStep = FindEdgeStep(context, freeNeighbors);
-        if (HasExposureContrast(weather) && FindShelterStep(context, freeNeighbors, edgeStep is null) is { } step)
+        // 4. and 5. Head for a warmer spot next to a visible group. A penguin in a crowd that can step downwind
+        // along the group edge only takes spots that keep it warm, and otherwise takes that edge step. All other
+        // penguins are still gathering and take any warmer spot, even next to single birds.
+        var edgeStep = IsInCrowd(state, here) ? FollowGroupEdge(state, here, free) : null;
+        if (HasExposureContrast(state) &&
+            FindShelterStep(state, here, scoreHere, free, gathering: edgeStep is null) is { } shelterStep)
         {
             _stage = PlanningStage.Shelter;
-            return (step, current, null, null, null, null, null);
+            return [shelterStep, here];
         }
 
-        if (edgeStep.HasValue)
+        if (edgeStep is { } edge)
         {
             _stage = PlanningStage.EdgeFollowing;
-            return (edgeStep, current, null, null, null, null, null);
+            return [edge, here];
         }
 
+        // 6. Nothing better in sight: explore.
         _stage = PlanningStage.Exploring;
-        for (var index = 0; index < freeNeighbors.Length; index++)
+        return [..free, here];
+    }
+
+    /// <summary>Whether standing on a field with this score for the next few steps keeps the wellbeing positive.</summary>
+    private bool StaysWarm(double score)
+    {
+        return _wellbeing + settings.ForecastSteps * score > 0;
+    }
+
+    /// <summary>Returns the free neighbor cells in this step's shuffled direction order.</summary>
+    private List<PenguinPosition> FreeNeighbors(StepState state, PenguinPosition here)
+    {
+        var free = new List<PenguinPosition>(6);
+        foreach (var direction in _directions)
         {
-            choices[index] = freeNeighbors[index];
+            if (state.Map.GetCellInDirection(here, direction, 1) is { } cell && !state.Occupied.Contains(cell))
+            {
+                free.Add(cell);
+            }
         }
-        choices[freeNeighbors.Length] = current;
-        return ToDesiredMoves(choices);
-    }
 
-    private PenguinPosition? FindShelterStep(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors,
-        bool gathering)
-    {
-        var targets = CollectGroupEdgeTargets(context, includeLoneBirds: gathering);
-        var target = SelectTarget(context, targets, gathering);
-        return target is { } destination ? ApproachTarget(context.Map, freeNeighbors, destination) : null;
-    }
-
-    /// <summary>Returns the downwind step along the group edge in a crowd, or null outside a crowd.</summary>
-    private PenguinPosition? FindEdgeStep(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
-    {
-        if (CountNearbyBirds(context, context.Current) < MinimumCrowd)
-        {
-            return null;
-        }
-        return FollowGroupEdge(context, freeNeighbors);
-    }
-
-    /// <summary>Whether staying on a field with this score for the forecast horizon keeps wellbeing positive.</summary>
-    private bool SustainsWellbeing(double score)
-    {
-        return _wellbeing + hyperparameters.ForecastSteps * score > 0;
+        return free;
     }
 
     /// <summary>
-    /// Scores the free cells within sight that border a visible group, meaning a bird with another bird next to it.
-    /// With <paramref name="includeLoneBirds"/> the cells around single birds count as well.
+    /// Returns the free neighbors that would keep the penguin warm, best first. Each is rated as the penguin would
+    /// find it after the move: without itself.
     /// </summary>
-    private Dictionary<PenguinPosition, double> CollectGroupEdgeTargets(ShelterContext context, bool includeLoneBirds)
+    private List<PenguinPosition> WarmNeighbors(StepState state, PenguinPosition here, List<PenguinPosition> free)
     {
-        var capacity = VisibleBirdCapacity(context);
-        if (capacity <= MaxStackCells)
-        {
-            Span<PenguinPosition> buffer = stackalloc PenguinPosition[capacity];
-            return CollectGroupEdgeTargets(context, buffer[..CollectVisibleBirds(context, buffer)], includeLoneBirds);
-        }
-
-        var rented = ArrayPool<PenguinPosition>.Shared.Rent(capacity);
-        try
-        {
-            var span = rented.AsSpan();
-            return CollectGroupEdgeTargets(context, span[..CollectVisibleBirds(context, span)], includeLoneBirds);
-        }
-        finally
-        {
-            ArrayPool<PenguinPosition>.Shared.Return(rented);
-        }
+        // OrderByDescending is stable, so equally warm cells keep the shuffled direction order.
+        return free
+            .Select(cell => (Cell: cell, Score: HuddleScoring.FieldScore(settings, state, cell, without: here)))
+            .Where(candidate => StaysWarm(candidate.Score))
+            .OrderByDescending(candidate => candidate.Score)
+            .Select(candidate => candidate.Cell)
+            .ToList();
     }
 
-    /// <summary>Prefer recovery, then leeward shelter, distance and finally coordinates for deterministic ties.</summary>
-    private PenguinPosition? SelectTarget(ShelterContext context, Dictionary<PenguinPosition, double> targets, bool gathering)
+    /// <summary>Whether at least <see cref="MinimumCrowd"/> other penguins stand within <see cref="CrowdRadius"/>.</summary>
+    private bool IsInCrowd(StepState state, PenguinPosition here)
     {
-        PenguinPosition? best = null;
-        var bestRank = (1, -context.CurrentScore, 0, (ushort)0, (ushort)0);
-        foreach (var (cell, score) in targets)
+        var radius = (ushort)Math.Min(CrowdRadius, (int)settings.SightRange);
+        var nearby = CellsAround(state.Map, here, radius).Count(cell => state.Occupied.Contains(cell));
+        return nearby >= MinimumCrowd;
+    }
+
+    /// <summary>
+    /// Returns the free neighbor that moves the penguin furthest downwind while it keeps touching the group,
+    /// meaning a neighbor bird that has another bird next to it. Returns null without wind or such a step.
+    /// </summary>
+    private static PenguinPosition? FollowGroupEdge(StepState state, PenguinPosition here, List<PenguinPosition> free)
+    {
+        var (map, _, occupied, weather) = state;
+        if (weather.WindHundredths == 0)
         {
-            var sustains = SustainsWellbeing(score);
-            if (score <= context.CurrentScore || (!gathering && !sustains))
+            return null;
+        }
+
+        // The neighbor birds that are part of a group, not just standing alone next to this penguin.
+        var groupContacts = Neighbors(map, here)
+            .Where(bird => occupied.Contains(bird))
+            .Where(bird => Neighbors(map, bird).Any(other => other != here && occupied.Contains(other)))
+            .ToList();
+
+        PenguinPosition? best = null;
+        var bestProgress = ProjectionTolerance;
+        foreach (var cell in free)
+        {
+            // How far the step goes downwind, the opposite of the bearing the wind comes from.
+            var progress = -map.ProjectAlongBearing(here, cell, weather.WindDirectionDegrees);
+            var touchesGroup = groupContacts.Any(contact => map.Distance(cell, contact) == 1);
+            if (progress > bestProgress + ProjectionTolerance && touchesGroup)
+            {
+                best = cell;
+                bestProgress = progress;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>Whether cells can differ in warmth at all; without any weight that applies, every cell rates the same.</summary>
+    private bool HasExposureContrast(StepState state)
+    {
+        return settings.NeighborWeight != 0 || (settings.WindWeight != 0 && state.Weather.WindHundredths != 0);
+    }
+
+    /// <summary>
+    /// Picks the best spot next to a visible group (see <see cref="ShelterTargets"/>) and returns the free
+    /// neighbor that leads toward it, or null when no spot is warmer than <paramref name="scoreHere"/>.
+    /// While <paramref name="gathering"/>, single birds count as a group, and spots that are warmer but still too
+    /// cold count as well. Otherwise only spots that keep the penguin warm count.
+    /// </summary>
+    private PenguinPosition? FindShelterStep(StepState state, PenguinPosition here, double scoreHere,
+        List<PenguinPosition> free, bool gathering)
+    {
+        var map = state.Map;
+        PenguinPosition? best = null;
+        (int, double, int, ushort, ushort) bestRank = default;
+        foreach (var target in ShelterTargets(state, here, gathering))
+        {
+            // Rated as if the penguin had already left its cell.
+            var score = HuddleScoring.FieldScoreWithout(settings, state, target, here);
+            var staysWarm = StaysWarm(score);
+            if (score <= scoreHere || (!gathering && !staysWarm))
             {
                 continue;
             }
 
-            var rating = score + LeewardBonus(context, cell);
-            var rank = (sustains ? 0 : 1, -rating, context.Map.Distance(context.Current, cell), cell.Q, cell.R);
-            if (rank.CompareTo(bestRank) < 0)
+            // Smallest rank wins: spots that keep it warm, then the warmest incl. lee, then the closest. The
+            // coordinates only make ties deterministic.
+            var rating = score + LeewardBonus(state, here, target);
+            var rank = (staysWarm ? 0 : 1, -rating, map.Distance(here, target), target.Q, target.R);
+            if (best is null || rank.CompareTo(bestRank) < 0)
             {
+                best = target;
                 bestRank = rank;
-                best = cell;
             }
         }
-        return best;
-    }
 
-    /// <summary>Take the closest free step, keeping seeded direction order for ties.</summary>
-    private static PenguinPosition ApproachTarget(IHexMap map, ReadOnlySpan<PenguinPosition> freeNeighbors,
-        PenguinPosition destination)
-    {
-        var first = freeNeighbors[0];
-        var closest = map.SquaredEuclideanDistance(first, destination);
-        foreach (var neighbor in freeNeighbors[1..])
-        {
-            var distance = map.SquaredEuclideanDistance(neighbor, destination);
-            if (distance < closest)
-            {
-                closest = distance;
-                first = neighbor;
-            }
-        }
-        return first;
+        // Step to the free neighbor closest to the target, the first in direction order on ties.
+        return best is { } goal ? free.MinBy(cell => map.SquaredEuclideanDistance(cell, goal)) : null;
     }
 
     /// <summary>
-    /// Returns the wind weight times the positive balance of birds upwind over birds downwind of <paramref name="target"/>, over
-    /// the five influence rings. Without wind or wind weight it is zero.
+    /// Returns the free cells within sight that border a visible group: a bird within sight that has another
+    /// bird within sight next to it. While <paramref name="gathering"/>, cells next to single birds count too.
     /// </summary>
-    private double LeewardBonus(ShelterContext context, PenguinPosition target)
+    private HashSet<PenguinPosition> ShelterTargets(StepState state, PenguinPosition here, bool gathering)
     {
-        var (map, _, observer, occupied, weather, _) = context;
-        if (weather.WindHundredths == 0 || hyperparameters.WindWeight == 0)
+        var (map, _, occupied, _) = state;
+        var sight = settings.SightRange;
+        var targets = new HashSet<PenguinPosition>();
+        foreach (var bird in CellsAround(map, here, sight))
+        {
+            if (!occupied.Contains(bird))
+            {
+                continue;
+            }
+
+            var birdNeighbors = Neighbors(map, bird);
+            var inGroup = birdNeighbors.Any(other => other != here && occupied.Contains(other) && map.Distance(here, other) <= sight);
+            if (!gathering && !inGroup)
+            {
+                continue;
+            }
+
+            foreach (var cell in birdNeighbors)
+            {
+                if (!occupied.Contains(cell) && map.Distance(here, cell) <= sight)
+                {
+                    targets.Add(cell);
+                }
+            }
+        }
+
+        return targets;
+    }
+
+    /// <summary>
+    /// A bonus for a cell with more birds upwind of it than downwind, so penguins prefer the lee of a group. It
+    /// compares the upwind and downwind cell, each with its two side cells, over all <see cref="HuddleScoring.Rings"/>
+    /// rings with the same 1/d² weights as the field score. It is zero without wind, without wind weight, or when the
+    /// cell is not in the lee.
+    /// </summary>
+    private double LeewardBonus(StepState state, PenguinPosition here, PenguinPosition target)
+    {
+        var (map, _, occupied, weather) = state;
+        if (weather.WindHundredths == 0 || settings.WindWeight == 0)
         {
             return 0;
         }
@@ -218,240 +290,38 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
         var balance = 0.0;
         for (ushort distance = 1; distance <= HuddleScoring.Rings; distance++)
         {
-            var upwind = map.GetRingTriplet(target, upwindDirection, distance);
-            var downwind = map.GetRingTriplet(target, downwindDirection, distance);
-            balance += (Cover(upwind) - Cover(downwind)) * HuddleScoring.RingWeight(distance);
+            var upwind = Cover(map.GetRingTriplet(target, upwindDirection, distance));
+            var downwind = Cover(map.GetRingTriplet(target, downwindDirection, distance));
+            balance += (upwind - downwind) * HuddleScoring.RingWeight(distance);
         }
-        return Math.Max(0, balance) * hyperparameters.WindWeight;
 
+        return Math.Max(0, balance) * settings.WindWeight;
+
+        // The front cell counts fully and each side cell a quarter, like the wind in the field score.
         double Cover((PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) cells)
         {
-            return Present(cells.Front) + HuddleScoring.FlankWeight * (Present(cells.Left) + Present(cells.Right));
+            return IsOtherBird(cells.Front) + HuddleScoring.FlankWeight * (IsOtherBird(cells.Left) + IsOtherBird(cells.Right));
         }
 
-        int Present(PenguinPosition? cell)
+        int IsOtherBird(PenguinPosition? cell)
         {
-            return cell is { } bird && bird != observer && occupied.Contains(bird) ? 1 : 0;
+            return cell is { } bird && bird != here && occupied.Contains(bird) ? 1 : 0;
         }
     }
 
-    /// <summary>Counts the other birds within <see cref="CrowdRadius"/> of <paramref name="cell"/> that the bird can see.</summary>
-    private int CountNearbyBirds(ShelterContext context, PenguinPosition cell)
+    /// <summary>Returns the on-map cells 1 to <paramref name="radius"/> steps away from <paramref name="center"/>.</summary>
+    private static PenguinPosition[] CellsAround(IHexMap map, PenguinPosition center, ushort radius)
     {
-        var (map, _, observer, occupied, _, _) = context;
-        Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * CrowdRadius];
-        var nearby = 0;
-        var radius = Math.Min(CrowdRadius, (int)hyperparameters.SightRange);
-        for (ushort distance = 1; distance <= radius; distance++)
-        {
-            var count = map.GetRing(cell, distance, ring);
-            foreach (var neighbor in ring[..count])
-            {
-                if (neighbor != observer && occupied.Contains(neighbor) && map.Distance(observer, neighbor) <= hyperparameters.SightRange)
-                {
-                    nearby++;
-                }
-            }
-        }
-        return nearby;
+        var cells = new PenguinPosition[map.CountCellsInRadius(radius)];
+        var count = map.GetCellsInRadius(center, radius, cells);
+        return cells[..count];
     }
 
-    /// <summary>
-    /// Returns the free neighbor that moves furthest downwind while it stays next to a neighboring group member,
-    /// meaning a bird that touches another bird besides this one. Returns null without wind or such a step.
-    /// </summary>
-    private static PenguinPosition? FollowGroupEdge(ShelterContext context, ReadOnlySpan<PenguinPosition> freeNeighbors)
+    /// <summary>Returns the on-map neighbors of <paramref name="cell"/>.</summary>
+    private static PenguinPosition[] Neighbors(IHexMap map, PenguinPosition cell)
     {
-        var (map, _, current, occupied, weather, _) = context;
-        if (weather.WindHundredths == 0)
-        {
-            return null;
-        }
-
-        Span<PenguinPosition> contactBuffer = stackalloc PenguinPosition[6];
-        var groupContacts = CollectGroupContacts(map, current, occupied, contactBuffer);
-        PenguinPosition? best = null;
-        const double projectionTolerance = 1e-9;
-        var bestProgress = projectionTolerance;
-        foreach (var candidate in freeNeighbors)
-        {
-            var progress = -map.ProjectAlongBearing(current, candidate, weather.WindDirectionDegrees);
-            if (progress <= bestProgress + projectionTolerance)
-            {
-                continue;
-            }
-            foreach (var contact in groupContacts)
-            {
-                if (map.Distance(candidate, contact) == 1)
-                {
-                    best = candidate;
-                    bestProgress = progress;
-                    break;
-                }
-            }
-        }
-        return best;
-    }
-
-    /// <summary>Writes the free neighbors in this step's seeded direction order and returns them.</summary>
-    private Span<PenguinPosition> CollectFreeNeighbors(IHexMap map, PenguinPosition current,
-        IReadOnlySet<PenguinPosition> occupied, Span<PenguinPosition> buffer)
-    {
-        var count = 0;
-        foreach (var direction in _directions)
-        {
-            if (map.GetCellInDirection(current, direction, 1) is { } cell && !occupied.Contains(cell))
-            {
-                buffer[count++] = cell;
-            }
-        }
-        return buffer[..count];
-    }
-
-    /// <summary>
-    /// Writes the free neighbors whose forecast stays positive, best score first, into <paramref name="choices"/>
-    /// and returns their count.
-    /// </summary>
-    private int RankSustainingNeighbors(IHexMap map, ReadOnlySpan<PenguinPosition> freeNeighbors, PenguinPosition current,
-        IReadOnlySet<PenguinPosition> occupied, Weather weather, Span<PenguinPosition?> choices)
-    {
-        Span<(double NegativeScore, int Index)> sustaining = stackalloc (double, int)[6];
-        var count = 0;
-        for (var index = 0; index < freeNeighbors.Length; index++)
-        {
-            var score = HuddleScoring.FieldScore(hyperparameters, map, freeNeighbors[index], current, occupied, weather);
-            if (SustainsWellbeing(score))
-            {
-                sustaining[count++] = (-score, index);
-            }
-        }
-
-        sustaining[..count].Sort();
-        for (var index = 0; index < count; index++)
-        {
-            choices[index] = freeNeighbors[sustaining[index].Index];
-        }
-        return count;
-    }
-
-    /// <summary>Scores the free cells within sight next to <paramref name="visibleBirds"/>, the other birds within sight.</summary>
-    private Dictionary<PenguinPosition, double> CollectGroupEdgeTargets(ShelterContext context,
-        ReadOnlySpan<PenguinPosition> visibleBirds, bool includeLoneBirds)
-    {
-        var (map, _, current, occupied, _, _) = context;
-        var scores = _targetScores ?? throw new InvalidOperationException("Prepare moves before planning.");
-        var targets = _candidateScores;
-        targets.Clear();
-        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
-        foreach (var member in visibleBirds)
-        {
-            var count = map.GetNeighbors(member, neighbors);
-            if (!includeLoneBirds && !HasVisibleNeighbor(context, neighbors[..count]))
-            {
-                continue;
-            }
-
-            foreach (var cell in neighbors[..count])
-            {
-                if (!occupied.Contains(cell) && !targets.ContainsKey(cell) && map.Distance(current, cell) <= hyperparameters.SightRange)
-                {
-                    targets.Add(cell, HuddleScoring.TargetScore(hyperparameters, context, cell, scores));
-                }
-            }
-        }
-        return targets;
-    }
-
-    /// <summary>
-    /// How large a buffer <see cref="CollectVisibleBirds"/> needs: the cells within sight, or the population if that is
-    /// smaller.
-    /// </summary>
-    private int VisibleBirdCapacity(ShelterContext context)
-    {
-        return (int)Math.Min(context.Map.CountCellsInRadius(hyperparameters.SightRange), context.Positions.Count);
-    }
-
-    /// <summary>
-    /// Writes the other birds within sight into <paramref name="buffer"/> and returns their count. It walks the cells
-    /// within sight when there are fewer of them than birds, and all birds otherwise, so the cost does not grow with
-    /// the population. The order differs between the two ways, but callers do not depend on it.
-    /// </summary>
-    private int CollectVisibleBirds(ShelterContext context, Span<PenguinPosition> buffer)
-    {
-        var (map, positions, current, occupied, _, _) = context;
-        var sight = hyperparameters.SightRange;
-        var count = 0;
-        if (map.CountCellsInRadius(sight) < positions.Count)
-        {
-            var cellCount = map.GetCellsInRadius(current, sight, buffer);
-            foreach (var cell in buffer[..cellCount])
-            {
-                if (occupied.Contains(cell))
-                {
-                    buffer[count++] = cell;
-                }
-            }
-            return count;
-        }
-
-        foreach (var member in positions)
-        {
-            if (member != current && map.Distance(current, member) <= sight)
-            {
-                buffer[count++] = member;
-            }
-        }
-        return count;
-    }
-
-    private bool HasExposureContrast(Weather weather)
-    {
-        // Without a weight that applies, every field has the same exposure.
-        return hyperparameters.NeighborWeight != 0 || (hyperparameters.WindWeight != 0 && weather.WindHundredths != 0);
-    }
-
-    private bool HasVisibleNeighbor(ShelterContext context, ReadOnlySpan<PenguinPosition> neighbors)
-    {
-        foreach (var neighbor in neighbors)
-        {
-            if (neighbor != context.Current && context.Occupied.Contains(neighbor) &&
-                context.Map.Distance(context.Current, neighbor) <= hyperparameters.SightRange)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static Span<PenguinPosition> CollectGroupContacts(IHexMap map, PenguinPosition current,
-        IReadOnlySet<PenguinPosition> occupied, Span<PenguinPosition> buffer)
-    {
-        Span<PenguinPosition> neighbors = stackalloc PenguinPosition[6];
-        Span<PenguinPosition> memberNeighbors = stackalloc PenguinPosition[6];
-        var count = map.GetNeighbors(current, neighbors);
-        var contactCount = 0;
-        foreach (var member in neighbors[..count])
-        {
-            if (!occupied.Contains(member))
-            {
-                continue;
-            }
-
-            var memberCount = map.GetNeighbors(member, memberNeighbors);
-            foreach (var other in memberNeighbors[..memberCount])
-            {
-                if (other != current && occupied.Contains(other))
-                {
-                    buffer[contactCount++] = member;
-                    break;
-                }
-            }
-        }
-        return buffer[..contactCount];
-    }
-
-    private static DesiredMoves ToDesiredMoves(ReadOnlySpan<PenguinPosition?> choices)
-    {
-        return (choices[0], choices[1], choices[2], choices[3], choices[4], choices[5], choices[6]);
+        var neighbors = new PenguinPosition[6];
+        var count = map.GetNeighbors(cell, neighbors);
+        return neighbors[..count];
     }
 }

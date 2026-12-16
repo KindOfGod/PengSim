@@ -1,9 +1,11 @@
 using PengSim.BL.Contracts;
-using PengSim.BL.Model.Environment;
 
 namespace PengSim.BL.Model.Penguins;
 
-/// <summary>A penguin with a stable ID and a movement preference rule.</summary>
+/// <summary>
+/// The base of every penguin kind. A kind must say how it ranks its moves. It can also use randomness
+/// (<see cref="PrepareStep"/>) or remember how the step went (<see cref="Settle"/>); by default it does neither.
+/// </summary>
 public abstract class Penguin(ushort id) : IPenguin
 {
     /// <inheritdoc />
@@ -16,10 +18,39 @@ public abstract class Penguin(ushort id) : IPenguin
     public abstract void WriteState(Span<double> values);
 
     /// <inheritdoc />
-    DesiredMoves IPenguin.GetDesiredMoves(ISimulationStep start, Weather weather)
+    void IPenguin.PrepareStep(Random random)
     {
-        return RankMoves(start, weather);
+        PrepareStep(random);
     }
 
-    private protected abstract DesiredMoves RankMoves(ISimulationStep start, Weather weather);
+    /// <inheritdoc />
+    IReadOnlyList<PenguinPosition> IPenguin.GetDesiredMoves(StepState state)
+    {
+        return RankMoves(state);
+    }
+
+    /// <inheritdoc />
+    void IPenguin.Settle(StepState state)
+    {
+        Settle(state);
+    }
+
+    /// <summary>See <see cref="IPenguin.PrepareStep"/>. Draws nothing by default.</summary>
+    private protected virtual void PrepareStep(Random random)
+    {
+    }
+
+    /// <summary>See <see cref="IPenguin.GetDesiredMoves"/>.</summary>
+    private protected abstract IReadOnlyList<PenguinPosition> RankMoves(StepState state);
+
+    /// <summary>See <see cref="IPenguin.Settle"/>. Does nothing by default.</summary>
+    private protected virtual void Settle(StepState state)
+    {
+    }
+
+    /// <summary>Returns this penguin's cell in <paramref name="state"/>.</summary>
+    private protected PenguinPosition PositionIn(StepState state)
+    {
+        return state.Positions[Id - 1];
+    }
 }

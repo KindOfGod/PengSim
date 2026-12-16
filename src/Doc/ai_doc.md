@@ -549,3 +549,17 @@ The web editor's constant wind and cold sliders move in tenths, with 21 ticks fr
 Local forecasts, settlement, cached shelter scores and the leeward bonus now use all five rings around the evaluated cell for every sight range Z. The deciding bird excludes itself. Z still controls which birds and targets it can discover. Each occupied or exposed slot at hex distance d contributes its weight divided by d². A full ring contains 6d slots, so its total neighbor contribution now decreases in proportion to 1/d.
 
 Field scores, cached target scores and accumulated wellbeing use double precision in simulation units. On each ring, the upwind cell contributes +1 when occupied or −W when exposed, including off-map cells. Each flank contributes a quarter of its own value. The wind term is their weighted sum times Y/d², and is zero in calm weather. Rounding can affect close decisions and accumulate over long runs. Existing huddle codes can produce different scores and movements with the new rule. Replays remain deterministic and the random draw order is unchanged.
+
+## 2026-12-16 — Simple rewrite of the simulation core
+
+Over time the simulation core had grown layer by layer, so it was rewritten from scratch in a simpler form with many comments, without changing a single result. Before the rewrite, `SimulationGoldenMasterTests` recorded SHA-256 hashes of nine runs: all frames' positions plus every penguin's logged state after every step, for both kinds, all three distributions, changing wind, cold and wind direction, sight ranges 1 to 15, and zero weights. Together they reach every planning stage. The hashes were recorded with the five-ring, inverse-square scoring above, before the rewrite was applied on top of it. The rewritten code reproduces all nine hashes, so the random draw sequence is unchanged and existing codes replay the same runs.
+
+- `IPenguin` now has three plain hooks that the simulation calls for every penguin: `PrepareStep(Random)` in ID order, `GetDesiredMoves(StepState)` in parallel, and `Settle(StepState)` in parallel after all moves. `Penguin` gives empty defaults, so `IPreparedPenguin`, `IWellbeingPenguin` and the type filtering in `Simulation` are gone.
+- `StepState` is one snapshot of map, positions, occupancy and weather. It replaces passing `ISimulationStep`, a live occupancy set that `Simulation` mutated after planning, the `ShelterContext`, and the separately passed target cache. The shared per-step cache of full field scores now lives in `StepState.FieldScores`.
+- Penguins return a ranked `IReadOnlyList<PenguinPosition>` that contains their current cell, instead of the seven-slot `DesiredMoves` tuple.
+- `HuddleScoring.FieldScore` takes an optional `without` cell, which covers the own cell, a neighbor and a shelter target with one function. `FieldScoreWithout` is the cached form for shelter targets: the full score minus the bird's own share, which equals a fresh score without the bird.
+- `HuddlePenguin.RankMoves` reads as the numbered decision list from the class summary. Stack buffers and the rented visible-bird buffer were replaced by small lists and LINQ.
+- `PhysicalCoreCount` was removed. Planning leaves two logical cores free via `Environment.ProcessorCount - 2`; the degree of parallelism never affects results.
+
+With 3000 birds for 200 steps the rewrite takes 1.3 to 1.6 s against 1.3 s before; the small extra allocations cost little.
+

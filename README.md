@@ -20,7 +20,7 @@ There are two penguin kinds: **0 CenterApproaching**, the demo rule that steps t
 
 Wind strength W and cold strength K each range from **0 to 2**. Both default to **1**. Higher K means colder conditions. The web editor offers sliders for constant factors. In the terminal, press Enter for a constant and again for 1. The CLI retains `--wind-speed` and `--temperature` for W and K respectively. Omit them for normal conditions. Direction stays in degrees.
 
-A bird starts with zero wellbeing and adds the score of its actual cell after each move. For each of the first five rings within sight, divide each contribution by the distance d.
+A bird starts with zero wellbeing and adds the score of its actual cell after each move. Every field score and leeward bonus uses the five rings around the evaluated cell, even when sight range Z is smaller. Each contribution at hex distance d is divided by d². A full ring has 6d cells, so its total neighbor weight falls as 1/d. Z limits which birds and shelter targets a penguin can find.
 
 | Contribution before distance weighting | Occupied | Empty or off the map |
 | --- | ---: | ---: |

@@ -28,7 +28,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters hyperparame
     private readonly Dictionary<PenguinPosition, long> _candidateScores = new();
     private IReadOnlySet<PenguinPosition>? _occupied;
     private ConcurrentDictionary<PenguinPosition, long>? _targetScores;
-    private Int128 _wellbeing;
+    private long _wellbeing;
     private long _lastScore;
     private PlanningStage _stage;
 

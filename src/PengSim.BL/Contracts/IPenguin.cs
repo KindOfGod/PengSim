@@ -1,20 +1,19 @@
 using PengSim.BL.Model;
-using PengSim.BL.Model.Environment;
 
 namespace PengSim.BL.Contracts;
 
-/// <summary>A penguin in one simulation, which decides where it moves in each step.</summary>
+/// <summary>A penguin that decides each step where it wants to move.</summary>
 public interface IPenguin : ILoggable
 {
-    /// <summary>
-    /// Gets the penguin's ID, starting at 1. Its position in every <see cref="ISimulationStep"/>
-    /// is at index <c>Id - 1</c>.
-    /// </summary>
+    /// <summary>Gets the penguin's ID, starting at 1; its position is at index <c>Id - 1</c>.</summary>
     ushort Id { get; }
-    
-    /// <summary>
-    /// Ranks the current cell and its on-map neighbors using the shared start-of-step
-    /// positions and weather. Choices are in descending preference, with nulls for missing neighbors.
-    /// </summary>
-    internal DesiredMoves GetDesiredMoves(ISimulationStep start, Weather weather);
+
+    /// <summary>Draws this step's random numbers; called in ID order so replays match.</summary>
+    internal void PrepareStep(Random random);
+
+    /// <summary>Ranks the cells it wants to move to, best first, ending with its current cell.</summary>
+    internal IReadOnlyList<PenguinPosition> GetDesiredMoves(StepState state);
+
+    /// <summary>Lets the penguin react to where the colony ended up after the step.</summary>
+    internal void Settle(StepState state);
 }

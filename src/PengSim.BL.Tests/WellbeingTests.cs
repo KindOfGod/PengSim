@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using PengSim.BL.Contracts;
 using PengSim.BL.Model;
 using PengSim.BL.Model.Environment;
@@ -19,21 +18,18 @@ public sealed class WellbeingTests
     [InlineData(1, 1)]
     [InlineData(5, 2)]
     [InlineData(15, 0)]
-    public void Shared_target_score_excludes_each_observer_and_its_wind_cover(ushort sight, int windSpeed)
+    public void Shared_score_without_a_bird_matches_a_fresh_score_without_it(ushort sight, int windSpeed)
     {
         var settings = new HuddleHyperparameters(2, 3, sight);
         var weather = new Weather(90, windSpeed, 0.75);
         PenguinPosition[] positions = [new(6, 5), new(5, 6), new(8, 5), new(11, 5), new(6, 6), new(7, 4)];
-        var occupied = positions.ToHashSet();
-        var scores = new ConcurrentDictionary<PenguinPosition, double>();
+        var state = State(positions.ToHashSet(), weather);
         foreach (var observer in positions)
         {
-            var context = new ShelterContext(_map, positions, observer, occupied, weather, 0);
-            var others = positions.Where(cell => cell != observer).ToHashSet();
-            var expected = HuddleScoring.FieldScore(settings, _map, Center, null, others, weather);
-            Assert.Equal(expected, HuddleScoring.TargetScore(settings, context, Center, scores), 12);
+            var expected = HuddleScoring.FieldScore(settings, state, Center, without: observer);
+            Assert.Equal(expected, HuddleScoring.FieldScoreWithout(settings, state, Center, observer), 12);
         }
-        Assert.Single(scores);
+        Assert.Single(state.FieldScores);
     }
 
     [Fact]
@@ -44,7 +40,7 @@ public sealed class WellbeingTests
         {
             var weather = new Weather(bearing, 1, 1);
             var occupied = new HashSet<PenguinPosition>();
-            var baseline = HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather);
+            var baseline = HuddleScoring.FieldScore(settings, State(occupied, weather), Center);
             for (ushort radius = 1; radius <= 5; radius++)
             {
                 var cells = _map.GetRingTriplet(Center, weather.UpwindDirection, radius);
@@ -54,14 +50,14 @@ public sealed class WellbeingTests
                 occupied.Clear();
                 occupied.Add(front);
                 var fullChange = 2.0 / (radius * radius);
-                Assert.Equal(baseline + fullChange, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather), 12);
+                Assert.Equal(baseline + fullChange, HuddleScoring.FieldScore(settings, State(occupied, weather), Center), 12);
                 foreach (var flank in new[] { cells.Left!.Value, cells.Right!.Value })
                 {
                     Assert.Equal(radius, _map.Distance(Center, flank));
                     Assert.Equal(1, _map.Distance(front, flank));
                     occupied.Clear();
                     occupied.Add(flank);
-                    Assert.Equal(baseline + fullChange / 4, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, weather), 12);
+                    Assert.Equal(baseline + fullChange / 4, HuddleScoring.FieldScore(settings, State(occupied, weather), Center), 12);
                 }
             }
         }
@@ -72,7 +68,7 @@ public sealed class WellbeingTests
     {
         var settings = new HuddleHyperparameters(1, 0, 1);
         var occupied = new HashSet<PenguinPosition> { Center, new(10, 5), new(11, 5) };
-        var score = HuddleScoring.FieldScore(settings, _map, Center, Center, occupied, new Weather(90, 0, 0));
+        var score = HuddleScoring.FieldScore(settings, State(occupied, new Weather(90, 0, 0)), Center, without: Center);
         Assert.Equal(1.0 / 25, score);
     }
 
@@ -81,8 +77,8 @@ public sealed class WellbeingTests
     {
         var settings = new HuddleHyperparameters(0, 1, 1);
         var occupied = new HashSet<PenguinPosition> { new(6, 5), new(7, 5), new(8, 5), new(9, 5), new(10, 5) };
-        Assert.Equal(WindSlots / 3, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, EastWind), 12);
-        Assert.Equal(0, HuddleScoring.FieldScore(settings, _map, Center, null, occupied, new Weather(90, 0, 1)));
+        Assert.Equal(WindSlots / 3, HuddleScoring.FieldScore(settings, State(occupied, EastWind), Center), 12);
+        Assert.Equal(0, HuddleScoring.FieldScore(settings, State(occupied, new Weather(90, 0, 1)), Center));
     }
 
     [Fact]
@@ -92,7 +88,8 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(0, 1, 1);
         var occupied = new HashSet<PenguinPosition> { new(1, 0), new(3, 0) };
         // At double wind the two exposed flanks cost one per ring. An occupied front offsets that cost.
-        var score = HuddleScoring.FieldScore(settings, line, new(0, 0), null, occupied, new Weather(90, 2, 0));
+        var state = new StepState(line, [new(0, 0)], occupied, new Weather(90, 2, 0));
+        var score = HuddleScoring.FieldScore(settings, state, new(0, 0));
         Assert.Equal(-3 * (1.0 / 4 + 1.0 / 16 + 1.0 / 25), score, 12);
     }
 
@@ -107,27 +104,39 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(2, 2, 1);
         var weather = new Weather(90, wind, cold);
         var cells = new HashSet<PenguinPosition>();
-        var expectedEmpty = -2 * (NeighborSlots * cold + WindSlots * wind);
-        Assert.Equal(expectedEmpty, HuddleScoring.FieldScore(settings, _map, Center, null, cells, weather), 12);
-        var fullReward = 2 * (NeighborSlots + (wind == 0 ? 0 : WindSlots));
-        Assert.Equal(fullReward, HuddleScoring.FieldScore(settings, _map, Center, null, FullInfluenceArea(), weather), 12);
+        var expectedEmpty = -0.5 * (NeighborSlots * cold + WindSlots * wind);
+        Assert.Equal(expectedEmpty, HuddleScoring.FieldScore(settings, State(cells, weather), Center), 12);
+        var fullReward = 0.5 * (NeighborSlots + (wind == 0 ? 0 : WindSlots));
+        Assert.Equal(fullReward, HuddleScoring.FieldScore(settings, State(FullInfluenceArea(), weather), Center), 12);
     }
 
     [Fact]
-    public void Extreme_exposure_keeps_the_full_score_at_maximum_weights()
+    public void Maximum_weights_give_equal_shares_under_extreme_exposure()
     {
         var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
-        var score = HuddleScoring.FieldScore(settings, _map, Center, null, new HashSet<PenguinPosition>(), new Weather(90, 2, 2));
-        Assert.Equal(-2 * ushort.MaxValue * (NeighborSlots + WindSlots), score, 8);
+        var score = HuddleScoring.FieldScore(settings, State(new HashSet<PenguinPosition>(), new Weather(90, 2, 2)), Center);
+        Assert.Equal(-(NeighborSlots + WindSlots), score, 12);
+    }
+
+    [Theory]
+    [InlineData(2, 1, 1)]
+    [InlineData(4, 2, 1)]
+    [InlineData(2, 1, 0)]
+    public void Empty_field_cost_uses_the_two_shares_even_in_calm_weather(ushort neighbor, ushort wind, int windSpeed)
+    {
+        var settings = new HuddleHyperparameters(neighbor, wind, 5);
+        var weather = new Weather(90, windSpeed, 1);
+        var score = HuddleScoring.FieldScore(settings, State(new HashSet<PenguinPosition>(), weather), Center);
+        Assert.Equal(-(2 * NeighborSlots + windSpeed * WindSlots) / 3, score, 12);
     }
 
     [Fact]
     public void Three_neighbors_can_still_leave_the_bird_cooling_in_wind()
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(2, 1, 1));
+        IPenguin bird = Create(new HuddleHyperparameters(2, 1, 1));
         var others = new HashSet<PenguinPosition> { Center, new(4, 5), new(5, 4), new(5, 6) };
-        bird.Settle(_map, Center, others, EastWind);
-        bird.Settle(_map, Center, others, EastWind);
+        bird.Settle(State(others, EastWind));
+        bird.Settle(State(others, EastWind));
         var state = new double[3];
         bird.WriteState(state);
         var initialScore = state[1];
@@ -135,10 +144,10 @@ public sealed class WellbeingTests
         Assert.Equal(2 * initialScore, state[0]);
         others.Remove(new(4, 5));
         others.Add(new(6, 5));
-        bird.Settle(_map, Center, others, EastWind);
+        bird.Settle(State(others, EastWind));
         bird.WriteState(state);
-        Assert.Equal(initialScore + 2, state[1], 12);
-        Assert.Equal(3 * initialScore + 2, state[0], 12);
+        Assert.Equal(initialScore + 2.0 / 3, state[1], 12);
+        Assert.Equal(3 * initialScore + 2.0 / 3, state[0], 12);
     }
 
     [Theory]
@@ -147,13 +156,13 @@ public sealed class WellbeingTests
     [InlineData(3, 4)]
     public void Bird_stays_only_while_its_current_field_forecasts_a_positive_balance(int horizon, int stage)
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 1, (ushort)horizon));
+        IPenguin bird = Create(new HuddleHyperparameters(1, 0, 1, (ushort)horizon));
         var full = FullInfluenceArea();
         for (var i = 0; i < 3; i++)
         {
-            bird.Settle(_map, Center, full, EastWind);
+            bird.Settle(State(full, EastWind));
         }
-        bird.Settle(_map, Center, new HashSet<PenguinPosition> { Center }, EastWind);
+        bird.Settle(State(new HashSet<PenguinPosition> { Center }, EastWind));
         var destination = Plan(bird, [Center]);
         var state = new double[3];
         bird.WriteState(state);
@@ -164,7 +173,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Safe_local_neighbor_precedes_group_search()
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(0, 1, 1));
+        IPenguin bird = Create(new HuddleHyperparameters(0, 1, 1));
         Assert.Equal(new PenguinPosition(5, 6), Plan(bird, [Center, new(6, 6), new(7, 6)]));
         var state = new double[3];
         bird.WriteState(state);
@@ -174,7 +183,7 @@ public sealed class WellbeingTests
     [Fact]
     public void A_distant_lone_bird_is_a_shelter_target_while_gathering()
     {
-        IWellbeingPenguin bird = Create(HuddleHyperparameters.Default);
+        IPenguin bird = Create(HuddleHyperparameters.Default);
         Assert.Equal(new PenguinPosition(6, 5), Plan(bird, [Center, new(11, 5)]));
         var state = new double[3];
         bird.WriteState(state);
@@ -184,7 +193,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Sight_search_crosses_a_worse_cell_to_reach_better_shelter()
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
+        IPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
         IHexMap line = new HexMap(16, 1, 1);
         PenguinPosition[] positions = [new(4, 0), new(3, 0), new(8, 0), new(9, 0), new(10, 0)];
         var destination = Plan(bird, positions, line);
@@ -197,7 +206,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Bird_steps_toward_a_visible_group_across_a_blocked_corridor()
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
+        IPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
         IHexMap line = new HexMap(16, 1, 1);
         Assert.Equal(new PenguinPosition(3, 0), Plan(bird, [new(2, 0), new(5, 0), new(9, 0), new(10, 0)], line));
         var state = new double[3];
@@ -208,7 +217,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Bird_chooses_its_goal_afresh_each_step()
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
+        IPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
         IHexMap line = new HexMap(16, 1, 1);
         Assert.Equal(new PenguinPosition(5, 0), Plan(bird, [new(4, 0), new(9, 0), new(10, 0)], line));
         Assert.Equal(new PenguinPosition(4, 0),
@@ -218,7 +227,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Fifth_shelter_row_can_favor_the_more_distant_group()
     {
-        IWellbeingPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
+        IPenguin bird = Create(new HuddleHyperparameters(1, 0, 10));
         IHexMap line = new HexMap(30, 1, 1);
         PenguinPosition[] positions =
             [new(10, 0), new(5, 0), new(6, 0), new(7, 0), new(8, 0),
@@ -229,7 +238,7 @@ public sealed class WellbeingTests
     [Fact]
     public void Leeward_bonus_can_favor_a_farther_sheltered_field()
     {
-        IWellbeingPenguin bird = Create(HuddleHyperparameters.Default);
+        IPenguin bird = Create(HuddleHyperparameters.Default);
         IHexMap line = new HexMap(30, 1, 1);
         PenguinPosition[] positions =
             [new(6, 0), new(0, 0), new(1, 0), new(2, 0), new(3, 0), new(4, 0), new(14, 0), new(15, 0)];
@@ -241,13 +250,12 @@ public sealed class WellbeingTests
     [InlineData(true, 3)]
     public void Dense_edge_rule_gathers_sparse_birds_and_reserves_circling_for_dense_groups(bool dense, int stage)
     {
-        IWellbeingPenguin bird = Create(HuddleHyperparameters.Default);
+        IPenguin bird = Create(HuddleHyperparameters.Default);
         PenguinPosition[] positions = dense
             ? [Center, new(6, 5), new(7, 5), new(7, 6), new(7, 7), new(6, 4), new(5, 4), new(5, 3), new(4, 4)]
             : [Center, new(8, 5)];
-        bird.PrepareMoves(positions.ToHashSet(), new Random(42), new());
-        ISimulationStep step = new SimulationStep(_map, Array.AsReadOnly(positions));
-        var choice = bird.GetDesiredMoves(step, new Weather(180, 1, 1)).First;
+        bird.PrepareStep(new Random(42));
+        var choice = bird.GetDesiredMoves(new StepState(_map, positions, positions.ToHashSet(), new Weather(180, 1, 1)))[0];
         var state = new double[3];
         bird.WriteState(state);
         Assert.Equal((double)stage, state[2]);
@@ -264,15 +272,20 @@ public sealed class WellbeingTests
         return cells[..count].ToHashSet();
     }
 
-    private static IWellbeingPenguin Create(HuddleHyperparameters hyperparameters)
+    private static IPenguin Create(HuddleHyperparameters hyperparameters)
     {
-        return (IWellbeingPenguin)new PenguinFactory().Create(PenguinKind.Huddle, 1, hyperparameters);
+        return new PenguinFactory().Create(PenguinKind.Huddle, 1, hyperparameters);
     }
 
-    private PenguinPosition? Plan(IWellbeingPenguin bird, PenguinPosition[] positions, IHexMap? map = null)
+    /// <summary>A snapshot in which penguin 1 stands on <see cref="Center"/> and the given cells are occupied.</summary>
+    private StepState State(IReadOnlySet<PenguinPosition> occupied, Weather weather)
     {
-        bird.PrepareMoves(positions.ToHashSet(), new Random(42), new());
-        ISimulationStep step = new SimulationStep(map ?? _map, Array.AsReadOnly(positions));
-        return bird.GetDesiredMoves(step, EastWind).First;
+        return new StepState(_map, [Center], occupied, weather);
+    }
+
+    private PenguinPosition Plan(IPenguin bird, PenguinPosition[] positions, IHexMap? map = null)
+    {
+        bird.PrepareStep(new Random(42));
+        return bird.GetDesiredMoves(new StepState(map ?? _map, positions, positions.ToHashSet(), EastWind))[0];
     }
 }

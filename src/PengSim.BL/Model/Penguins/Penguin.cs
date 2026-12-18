@@ -1,9 +1,8 @@
 using PengSim.BL.Contracts;
-using PengSim.BL.Model.Environment;
 
 namespace PengSim.BL.Model.Penguins;
 
-/// <summary>A penguin with a stable ID and a movement preference rule.</summary>
+/// <summary>The base of every penguin kind; a kind ranks its moves and may optionally draw randomness or settle.</summary>
 public abstract class Penguin(ushort id) : IPenguin
 {
     /// <inheritdoc />
@@ -16,10 +15,39 @@ public abstract class Penguin(ushort id) : IPenguin
     public abstract void WriteState(Span<double> values);
 
     /// <inheritdoc />
-    DesiredMoves IPenguin.GetDesiredMoves(ISimulationStep start, Weather weather)
+    void IPenguin.PrepareStep(Random random)
     {
-        return RankMoves(start, weather);
+        PrepareStep(random);
     }
 
-    private protected abstract DesiredMoves RankMoves(ISimulationStep start, Weather weather);
+    /// <inheritdoc />
+    IReadOnlyList<PenguinPosition> IPenguin.GetDesiredMoves(StepState state)
+    {
+        return RankMoves(state);
+    }
+
+    /// <inheritdoc />
+    void IPenguin.Settle(StepState state)
+    {
+        Settle(state);
+    }
+
+    /// <summary>Draws nothing by default.</summary>
+    private protected virtual void PrepareStep(Random random)
+    {
+    }
+
+    /// <summary>Ranks the moves, best first, ending with the current cell.</summary>
+    private protected abstract IReadOnlyList<PenguinPosition> RankMoves(StepState state);
+
+    /// <summary>Does nothing by default.</summary>
+    private protected virtual void Settle(StepState state)
+    {
+    }
+
+    /// <summary>Returns this penguin's cell in <paramref name="state"/>.</summary>
+    private protected PenguinPosition PositionIn(StepState state)
+    {
+        return state.Positions[Id - 1];
+    }
 }

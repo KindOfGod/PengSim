@@ -18,6 +18,18 @@ public readonly record struct HuddleHyperparameters(ushort NeighborWeight, ushor
     /// <summary>Starting hyperparameters of the huddle kind.</summary>
     public static HuddleHyperparameters Default { get; } = new(2, 1, 15);
 
+    /// <summary>Divides both weights by X + Y so that only their ratio affects scoring.</summary>
+    internal (double Neighbor, double Wind) NormalizeWeights()
+    {
+        var totalWeight = (double)NeighborWeight + WindWeight;
+        if (totalWeight == 0)
+        {
+            return (0, 0);
+        }
+
+        return (NeighborWeight / totalWeight, WindWeight / totalWeight);
+    }
+
     /// <summary>Returns the values in their fixed order.</summary>
     public IReadOnlyList<ushort> ToList()
     {

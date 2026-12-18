@@ -97,8 +97,10 @@ The hyperparameters are the neighbor weight $X$, the wind weight $Y$, the sight 
 **Field score.** For each ring $d$ around a cell, $B_d$ and $E_d$ count the occupied and empty slots, and $S_d$ and $U_d$ count the sheltered and open upwind slots. The upwind slots are the slot straight upwind, weighted 1, and its two flanks, weighted ¼ each. A slot off the map counts as empty.
 
 $$
-F = \sum_{d=1}^{\min(5,Z)} \frac{X\times(B_d - K E_d) + [W>0]\; Y\times(S_d - W U_d)}{d^2}
+F = \sum_{d=1}^{5} \frac{X\times(B_d - K E_d) + [W>0]\; Y\times(S_d - W U_d)}{d^2 (X+Y)}
 $$
+
+The integer weights set the relative contribution of neighbors and wind. For example, $(2,1)$ and $(4,2)$ both give neighbors a share of $2/3$ and wind a share of $1/3$. The leeward shelter bonus uses the same wind share. When both weights are zero, the field score and the bonus are zero.
 
 **Wellbeing.** It starts at zero and adds the score of the cell the penguin stands on after each step:
 

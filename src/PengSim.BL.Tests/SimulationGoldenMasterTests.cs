@@ -9,7 +9,7 @@ using PengSim.BL.Serialization;
 
 namespace PengSim.BL.Tests;
 
-/// <summary>Pins whole runs by hashing all positions and penguin states, recorded before the simple rewrite.</summary>
+/// <summary>Pins whole runs by hashing all positions and penguin states across every frame.</summary>
 public sealed class SimulationGoldenMasterTests
 {
     /// <summary>The scenarios; together they reach every planning stage.</summary>
@@ -54,18 +54,18 @@ public sealed class SimulationGoldenMasterTests
         },
     };
 
-    /// <summary>The hashes recorded with the simulation code before the simple rewrite.</summary>
+    /// <summary>Reference hashes including the normalized huddle scores.</summary>
     private static readonly Dictionary<string, string> ExpectedHashes = new()
     {
         ["center_uniform"] = "2C33369638840C03679CBABA933F4EE2D3C1BAE1FE1E9D801DFC5EC93595CE4A",
         ["center_cluster"] = "CA411EA3953FA86FDB94BCDBE7985DD113BDAEE70F04916DD7D591298E80790F",
-        ["huddle_calm"] = "600BCB57F58AEAD9AE6F472E570297973E4E56A447C874A08D3A85348BCDEEFD",
-        ["huddle_turning_wind"] = "964EC5F9A43B9935D89BD701B72AC03C5FF666EAE768EE9CF0B6FC160047C7CD",
-        ["huddle_cluster_storm"] = "0664FB33C003EA62386064D1312853B7D7AD25E07A4F355D59D7B66DE6DD1CFF",
-        ["huddle_short_sight"] = "8051968DFC909CC7975F94467BB5DA90FAB02E04CD79401C2B1E364A3D8639B7",
-        ["huddle_wind_only"] = "672530023009E7C0826E01EB0F734D705FA04CC34D3D067BD7B451BF0AAF9DA7",
+        ["huddle_calm"] = "42127CF51076CD8B1B07893E417653D4B4FA16D5EDCF5020CE859069FA97025F",
+        ["huddle_turning_wind"] = "AE681F9564467C1E4031D105807E722311DB93689404E93731C8375225DA3B41",
+        ["huddle_cluster_storm"] = "304C0FC43894B8B85EFF0974BC775A647FF9A3FF54D1ADDA2664318589A1260B",
+        ["huddle_short_sight"] = "733D42E8A9BCACA80279E3BCAC4B1B0B22C34D9066D5315A02C42EF0716E95C1",
+        ["huddle_wind_only"] = "DDE8E97869FD4381864D319B5D49E7CA42BF90DC8E628F372EA5FB0B1529D49D",
         ["huddle_no_weights"] = "FEECF691EC77B63914E3B90D7DEFB1D4F7BF279A803F282F6C9716C92FE5F0D5",
-        ["huddle_default_dense"] = "490B8DFBBD08DE6F39092EF13967FB4DA5A20734FE1450DF106213D971C5A499",
+        ["huddle_default_dense"] = "A007DCBBE36933E817C602160B47F95BF6FBE8E164AD81228C6E4D6A0E3A8543",
     };
 
     public static TheoryData<string> ScenarioNames => new(Scenarios.Keys);
@@ -75,6 +75,17 @@ public sealed class SimulationGoldenMasterTests
     public void Run_matches_the_recorded_hash(string scenario)
     {
         Assert.Equal(ExpectedHashes[scenario], RunAndHash(Scenarios[scenario]));
+    }
+
+    [Fact]
+    public void Proportional_integer_weights_produce_identical_positions_and_states()
+    {
+        var parameters = Scenarios["huddle_turning_wind"];
+        var scaled = parameters with
+        {
+            Hyperparameters = parameters.Hyperparameters with { NeighborWeight = 4, WindWeight = 2 },
+        };
+        Assert.Equal(RunAndHash(parameters), RunAndHash(scaled));
     }
 
     private static SimulationParameters Parameters(PenguinKind kind, ushort sideA, ushort sideB, ushort sideC,

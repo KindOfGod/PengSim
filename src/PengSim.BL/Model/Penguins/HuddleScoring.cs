@@ -25,15 +25,16 @@ internal static class HuddleScoring
         PenguinPosition? without = null)
     {
         var (map, _, occupied, weather) = state;
-        var windy = weather.WindHundredths > 0 && settings.WindWeight > 0;
-        var birdShelter = settings.NeighborWeight * (1 + weather.ColdStrength);
+        var (neighborShare, windShare) = settings.NormalizeWeights();
+        var windy = weather.WindHundredths > 0 && windShare > 0;
+        var birdShelter = neighborShare * (1 + weather.ColdStrength);
         Span<PenguinPosition> ring = stackalloc PenguinPosition[6 * Rings];
 
         var score = 0.0;
         for (ushort distance = 1; distance <= Rings; distance++)
         {
             // Start fully exposed, then let every other bird close its gap.
-            var ringScore = -6 * distance * settings.NeighborWeight * weather.ColdStrength;
+            var ringScore = -6 * distance * neighborShare * weather.ColdStrength;
             var count = map.GetRing(cell, distance, ring);
             foreach (var bird in ring[..count])
             {
@@ -46,9 +47,10 @@ internal static class HuddleScoring
             if (windy)
             {
                 var windward = map.GetRingTriplet(cell, weather.UpwindDirection, distance);
-                ringScore += settings.WindWeight * WindCover(windward, without, occupied, weather.WindStrength);
+                ringScore += windShare * WindCover(windward, without, occupied, weather.WindStrength);
             }
 
+            // The shares already include 1 / (X + Y). Each ring also counts as 1 / d².
             score += ringScore * RingWeight(distance);
         }
 
@@ -94,8 +96,9 @@ internal static class HuddleScoring
     private static double BirdShelter(HuddleHyperparameters settings, Weather weather, PenguinPosition bird,
         (PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) windward)
     {
-        var shelter = settings.NeighborWeight * (1 + weather.ColdStrength);
-        var windShelter = settings.WindWeight * (1 + weather.WindStrength);
+        var (neighborShare, windShare) = settings.NormalizeWeights();
+        var shelter = neighborShare * (1 + weather.ColdStrength);
+        var windShelter = windShare * (1 + weather.WindStrength);
         if (bird == windward.Front)
         {
             return shelter + windShelter;

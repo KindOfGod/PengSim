@@ -104,18 +104,30 @@ public sealed class WellbeingTests
         var settings = new HuddleHyperparameters(2, 2, 1);
         var weather = new Weather(90, wind, cold);
         var cells = new HashSet<PenguinPosition>();
-        var expectedEmpty = -2 * (NeighborSlots * cold + WindSlots * wind);
+        var expectedEmpty = -0.5 * (NeighborSlots * cold + WindSlots * wind);
         Assert.Equal(expectedEmpty, HuddleScoring.FieldScore(settings, State(cells, weather), Center), 12);
-        var fullReward = 2 * (NeighborSlots + (wind == 0 ? 0 : WindSlots));
+        var fullReward = 0.5 * (NeighborSlots + (wind == 0 ? 0 : WindSlots));
         Assert.Equal(fullReward, HuddleScoring.FieldScore(settings, State(FullInfluenceArea(), weather), Center), 12);
     }
 
     [Fact]
-    public void Extreme_exposure_keeps_the_full_score_at_maximum_weights()
+    public void Maximum_weights_give_equal_shares_under_extreme_exposure()
     {
         var settings = new HuddleHyperparameters(ushort.MaxValue, ushort.MaxValue, 5);
         var score = HuddleScoring.FieldScore(settings, State(new HashSet<PenguinPosition>(), new Weather(90, 2, 2)), Center);
-        Assert.Equal(-2 * ushort.MaxValue * (NeighborSlots + WindSlots), score, 8);
+        Assert.Equal(-(NeighborSlots + WindSlots), score, 12);
+    }
+
+    [Theory]
+    [InlineData(2, 1, 1)]
+    [InlineData(4, 2, 1)]
+    [InlineData(2, 1, 0)]
+    public void Empty_field_cost_uses_the_two_shares_even_in_calm_weather(ushort neighbor, ushort wind, int windSpeed)
+    {
+        var settings = new HuddleHyperparameters(neighbor, wind, 5);
+        var weather = new Weather(90, windSpeed, 1);
+        var score = HuddleScoring.FieldScore(settings, State(new HashSet<PenguinPosition>(), weather), Center);
+        Assert.Equal(-(2 * NeighborSlots + windSpeed * WindSlots) / 3, score, 12);
     }
 
     [Fact]
@@ -134,8 +146,8 @@ public sealed class WellbeingTests
         others.Add(new(6, 5));
         bird.Settle(State(others, EastWind));
         bird.WriteState(state);
-        Assert.Equal(initialScore + 2, state[1], 12);
-        Assert.Equal(3 * initialScore + 2, state[0], 12);
+        Assert.Equal(initialScore + 2.0 / 3, state[1], 12);
+        Assert.Equal(3 * initialScore + 2.0 / 3, state[0], 12);
     }
 
     [Theory]

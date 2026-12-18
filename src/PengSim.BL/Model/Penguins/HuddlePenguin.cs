@@ -239,7 +239,7 @@ internal sealed class HuddlePenguin(ushort id, HuddleHyperparameters settings) :
             balance += (upwind - downwind) * HuddleScoring.RingWeight(distance);
         }
 
-        return Math.Max(0, balance) * settings.WindWeight;
+        return Math.Max(0, balance) * settings.NormalizeWeights().Wind;
 
         double Cover((PenguinPosition? Front, PenguinPosition? Left, PenguinPosition? Right) cells)
         {

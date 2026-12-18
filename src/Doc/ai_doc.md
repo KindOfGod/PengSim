@@ -567,3 +567,8 @@ With 3000 birds for 200 steps the rewrite takes 1.3 to 1.6 s against 1.3 s befor
 
 `HuddlePenguin.RankMoves` now shows the four decisions directly: rate the nearby fields (`RateNearbyFields`), look into the distance for a better field (`FindBetterField`), walk along the huddle edge (`FindEdgeStep`), or take a random step. Each is a short named method, and the edge step is computed before the distant search because it makes the search pickier. Comments in the rewritten core are cut to one or two sentence summaries. The golden-master hashes are unchanged.
 
+## 2026-12-18 — Normalize integer huddle weights
+
+Neighbor weight X and wind weight Y now specify a ratio. Field scoring uses X/(X+Y) and Y/(X+Y) in every ring, including the cached subtraction of an observer. The leeward bonus uses the same wind share as the field score. Both shares are zero when both weights are zero. `NormalizeWeights()` computes both shares before the ring loop. This gives proportional integer inputs the same floating-point operands, including in calm weather. The parameter code still stores the two original integers.
+
+Scores and accumulated wellbeing use the new scale. The nine reference scenarios had identical positions at every step before and after the change. Six huddle scenarios needed new full-state hashes because their recorded scores changed. The random draws and seed handling are unchanged. Strict floating-point comparisons can still resolve a near tie differently from an older build.

@@ -109,8 +109,8 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
     }
 
     /// <summary>
-    /// Returns the best-rated free field next to a visible bird, or null. In a crowd only fields that keep
-    /// the penguin warm count.
+    /// Returns the best-rated free field next to a visible bird that the penguin can reach over free fields, or null.
+    /// In a crowd only fields that keep the penguin warm count.
     /// </summary>
     private PenguinPosition? FindBetterField(StepState state, PenguinPosition here, bool inCrowd)
     {
@@ -122,10 +122,12 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
         var cellCount = map.GetCellsInRadius(here, (ushort)(settings.SightRange - 1), cellsInSight);
         var visiblePenguins = cellsInSight[..cellCount].Where(state.Occupied.Contains);
 
-        // The free fields next to these penguins, each once. Distinct keeps the first occurrence in order.
+        // The reachable free fields next to these penguins, each once. Distinct keeps the first occurrence in order.
+        // A gap enclosed by the huddle is free but not reachable, so it is left out.
+        var reachable = ReachableFreeFields(state, here);
         var candidates = visiblePenguins
             .SelectMany(penguin => Neighbors(map, penguin))
-            .Where(cell => !state.Occupied.Contains(cell))
+            .Where(reachable.Contains)
             .Distinct()
             .ToList();
 
@@ -181,6 +183,31 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
         return sorted;
     }
     
+    /// <summary>
+    /// Returns every free field within sight that the penguin can walk to over free fields, found by a breadth-first
+    /// search from its own field. Fields enclosed by other penguins are not reached.
+    /// </summary>
+    private HashSet<PenguinPosition> ReachableFreeFields(StepState state, PenguinPosition here)
+    {
+        var reachable = new HashSet<PenguinPosition>();
+        var frontier = new Queue<PenguinPosition>();
+        frontier.Enqueue(here);
+
+        while (frontier.TryDequeue(out var cell))
+        {
+            foreach (var next in Neighbors(state.Map, cell))
+            {
+                var walkable = !state.Occupied.Contains(next) && state.Map.Distance(here, next) <= settings.SightRange;
+                if (walkable && reachable.Add(next))
+                {
+                    frontier.Enqueue(next);
+                }
+            }
+        }
+
+        return reachable;
+    }
+
     /// <summary>Whether at least <see cref="MinimumCrowd"/> cells within <see cref="CrowdRadius"/> are occupied.</summary>
     private static bool IsInCrowd(StepState state, PenguinPosition here)
     {

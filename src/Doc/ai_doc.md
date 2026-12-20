@@ -578,3 +578,9 @@ Scores and accumulated wellbeing use the new scale. The nine reference scenarios
 Kind 1 is now `PenguinKind.Final`, built by `FinalPenguin`. `HuddlePenguin` and `HuddleScoring` were removed so the new rule is written step by step in one class without depending on the old scoring code. `FinalPenguin` carries its own field score (five rings, 1/d², upwind slot 1 and flanks 0.25), its own neighbor helpers, and the crowd test (at least 8 occupied cells within radius 2). The CLI, the demo preset, the README examples and the tests use `final` instead of `huddle`; parameter codes are unchanged because the kind number stays 1.
 
 `StepState.FieldScores` was removed because only `HuddleScoring.FieldScoreWithout` used it. `WellbeingTests` was removed because it tested `HuddleScoring` and the old decision rules directly. `PlanningStage.NotPlanned` is now `Stay`. Kind 1 behaves differently, so runs replayed from existing kind-1 codes change, and the golden-master hashes of the kind-1 scenarios no longer match. The random draws per step are unchanged: one shuffle of the six directions per penguin and the shuffled move order.
+
+## 2026-12-20 — Final penguin: only reachable fields count as better fields
+
+A gap enclosed by a closed huddle was the best visible field for many penguins in sight. They all chose it in `FindBetterField`, could not get closer, and stood still in the shelter stage. `FinalPenguin.ReachableFreeFields` now runs a breadth-first search from the penguin over free fields within its sight range, and `FindBetterField` only rates candidates that the search reached. The random draws are unchanged.
+
+With 3000 penguins for 2000 steps (code `3Cy3Cy3CyBB8y0y1z2z1zFz4y2Ay7D0y0z6978y0z64y0z64`), the run takes about 16.3 s instead of 14.5 s, and the number of penguins in the shelter stage at the last step falls from 162 to 48.

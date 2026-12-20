@@ -77,7 +77,7 @@ public sealed record SimulationParameters : ISimulationParameters
         ArgumentOutOfRangeException.ThrowIfZero(Hyperparameters.ForecastSteps);
         if (!PenguinKind.UsesHyperparameters() && Hyperparameters != HuddleHyperparameters.Default)
         {
-            throw new ArgumentException("Custom hyperparameters require a huddle kind.", nameof(Hyperparameters));
+            throw new ArgumentException("Custom hyperparameters require the final kind.", nameof(Hyperparameters));
         }
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SimulatedSteps);

@@ -27,25 +27,25 @@ public sealed class RunOptionsReaderTests
     [Fact]
     public void Omitted_weather_factors_use_normal_conditions()
     {
-        var options = Read([.. Logging, .. Parameters[..^4], "--kind", "huddle"]);
+        var options = Read([.. Logging, .. Parameters[..^4], "--kind", "final"]);
         Assert.Equal(BaseCode, _codec.Encode(options.Parameters));
     }
 
     [Fact]
     public void Options_reproduce_the_code_with_the_kind_defaults()
     {
-        var options = Read([.. Logging, .. Parameters, "--kind", "huddle"]);
+        var options = Read([.. Logging, .. Parameters, "--kind", "final"]);
         Assert.Equal(BaseCode, _codec.Encode(options.Parameters));
         Assert.Equal(LoggingKind.Csv, options.LoggingKind);
         Assert.Equal(5, options.LogInterval);
     }
 
     [Theory]
-    [InlineData("huddle,12,3,41", 12, 3, 41, 4)]
-    [InlineData("huddle,12,3,41,2", 12, 3, 41, 2)]
+    [InlineData("final,12,3,41", 12, 3, 41, 4)]
+    [InlineData("final,12,3,41,2", 12, 3, 41, 2)]
     [InlineData("1,0", 0, 1, 15, 4)]
-    [InlineData("Huddle", 2, 1, 15, 4)]
-    [InlineData("HUDDLE,5", 5, 1, 15, 4)]
+    [InlineData("Final", 2, 1, 15, 4)]
+    [InlineData("FINAL,5", 5, 1, 15, 4)]
     public void Kind_values_replace_the_defaults_in_order(string kind, int neighbor, int wind, int sight, int forecast)
     {
         var options = Read([.. Logging, .. Parameters, "--kind", kind]);
@@ -65,7 +65,7 @@ public sealed class RunOptionsReaderTests
     {
         // The same run with sight range 10 and forecast steps 2, so code values differ from the kind's defaults.
         const string tunedCode = "1Ey1Ey1Ey64y2y1z2z1zAz2y2Ay14y0z4650y0z64y0z64";
-        var options = Read([.. Logging, "--code", tunedCode, "--kind", "huddle,7"]);
+        var options = Read([.. Logging, "--code", tunedCode, "--kind", "final,7"]);
         var expected = _codec.Decode(tunedCode);
         Assert.Equal(new HuddleHyperparameters(7, 1, 10, 2), options.Parameters.Hyperparameters);
         Assert.Equal(expected.Seed, options.Parameters.Seed);
@@ -77,18 +77,18 @@ public sealed class RunOptionsReaderTests
     [Theory]
     [InlineData("--code", BaseCode, "--kind", "centerapproaching")]
     [InlineData("--code", BaseCode, "--steps", "5")]
-    [InlineData("--code", BaseCode, "--kind", "huddle,1,1,0")]
-    [InlineData("--code", BaseCode, "--kind", "huddle,1,2,3,4,5")]
-    [InlineData("--code", BaseCode, "--kind", "huddle,x")]
-    [InlineData("--code", BaseCode, "--kind", "huddle,")]
-    [InlineData("--code", "nonsense", "--kind", "huddle")]
+    [InlineData("--code", BaseCode, "--kind", "final,1,1,0")]
+    [InlineData("--code", BaseCode, "--kind", "final,1,2,3,4,5")]
+    [InlineData("--code", BaseCode, "--kind", "final,x")]
+    [InlineData("--code", BaseCode, "--kind", "final,")]
+    [InlineData("--code", "nonsense", "--kind", "final")]
     public void Invalid_code_runs_are_rejected(params string[] arguments)
     {
         Assert.Throws<CommandLineUsageException>(() => Read([.. Logging, .. arguments]));
     }
 
     [Theory]
-    [InlineData("huddle,1,2,3,4,5")]
+    [InlineData("final,1,2,3,4,5")]
     [InlineData("centerapproaching,1")]
     [InlineData("nosuchkind")]
     public void Kinds_take_only_their_own_hyperparameters(string kind)

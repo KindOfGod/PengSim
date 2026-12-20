@@ -34,7 +34,7 @@ public sealed class SimulationParametersCodecTests
     public static TheoryData<SimulationParameters> Parameters =>
     [
         ValidParameters,
-        ValidParameters with { PenguinKind = PenguinKind.Huddle, Hyperparameters = new HuddleHyperparameters(0, 17, 8, 7) },
+        ValidParameters with { PenguinKind = PenguinKind.Final, Hyperparameters = new HuddleHyperparameters(0, 17, 8, 7) },
         new SimulationParameters
         {
             SideA = 125,
@@ -200,8 +200,8 @@ public sealed class SimulationParametersCodecTests
 
     [Theory]
     [InlineData(PenguinKind.CenterApproaching, false, "0")]
-    [InlineData(PenguinKind.Huddle, false, "1z2z1zFz4")]
-    [InlineData(PenguinKind.Huddle, true, "1zCz3z29z4")]
+    [InlineData(PenguinKind.Final, false, "1z2z1zFz4")]
+    [InlineData(PenguinKind.Final, true, "1zCz3z29z4")]
     public void Encode_writes_the_kind_and_all_of_its_hyperparameters_into_one_segment(PenguinKind kind, bool custom,
         string expected)
     {

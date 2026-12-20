@@ -24,7 +24,7 @@ internal static class DemoPreset
         SideC = HexSideLength,
         PenguinPopulation = PenguinCount,
         PenguinDistribution = PenguinDistribution.CenteredUniform,
-        PenguinKind = PenguinKind.Huddle,
+        PenguinKind = PenguinKind.Final,
         Hyperparameters = HuddleHyperparameters.Default,
         Seed = (ushort)Random.Shared.Next(ushort.MaxValue + 1),
         SimulatedSteps = IterationCount,

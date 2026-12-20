@@ -1,10 +1,10 @@
 namespace PengSim.BL.Model.Penguins;
 
-/// <summary>The decision stage of a wellbeing penguin's last plan, logged as <c>planning_stage</c>.</summary>
+/// <summary>The decision stage of a final penguin's last plan, logged as <c>planning_stage</c>.</summary>
 internal enum PlanningStage
 {
-    /// <summary>The penguin has not planned yet.</summary>
-    NotPlanned = 0,
+    /// <summary>It stays because its own field keeps it warm or no neighbor is free.</summary>
+    Stay = 0,
 
     /// <summary>It stays or steps to a neighbor whose forecast is positive, or it is boxed in.</summary>
     Local = 1,

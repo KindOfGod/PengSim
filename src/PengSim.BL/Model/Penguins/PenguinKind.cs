@@ -6,6 +6,6 @@ public enum PenguinKind
     /// <summary>Steps toward the map center whenever a closer cell is free.</summary>
     CenterApproaching = 0,
 
-    /// <summary>Accumulates wellbeing from field shelter, gathers, and follows dense group edges downwind.</summary>
-    Huddle = 1,
+    /// <summary>Collects warmth from its field, seeks better fields nearby and in sight, and walks downwind along crowds.</summary>
+    Final = 1,
 }

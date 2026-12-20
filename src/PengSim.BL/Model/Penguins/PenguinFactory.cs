@@ -12,7 +12,7 @@ public sealed class PenguinFactory : IPenguinFactory
         return kind switch
         {
             PenguinKind.CenterApproaching => new CenterApproachingPenguin(id),
-            PenguinKind.Huddle => new HuddlePenguin(id, resolved),
+            PenguinKind.Final => new FinalPenguin(id, resolved),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown penguin kind.")
         };
     }

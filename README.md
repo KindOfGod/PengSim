@@ -16,7 +16,7 @@ The main menu offers three ways to start a run:
 
 - **[1] Simulation from parameters** asks for each value in turn: the side lengths A, B and C, the population, the start distribution, the penguin kind and its hyperparameters, the number of steps, the weather, and the logging. The UI picks the seed at random.
 - **[2] Simulation from code** replays a parameter code and asks only about logging.
-- **[3] Demo simulation** runs 500 huddle penguins on a hexagon with 100-cell sides for 1,000 steps, with the wind coming from the south.
+- **[3] Demo simulation** runs 500 final penguins on a hexagon with 100-cell sides for 1,000 steps, with the wind coming from the south.
 
 Press **Esc** in a prompt to return to the menu. After the form, press **Enter** to calculate all steps at once or **P** to step through them with a progress bar. Then press **Enter** to view the run. The parameter code appears in the header and is printed when the app exits.
 
@@ -36,11 +36,11 @@ The colors show penguin density: blue for few, purple and red for many, and holl
 dotnet run --project src/PengSim.CLI -c Release -- --log parquet --log-interval 10 --code <code>
 dotnet run --project src/PengSim.CLI -c Release -- --log csv --log-interval 1 \
   --side-a 100 --side-b 100 --side-c 100 --penguins 500 --distribution centereduniform \
-  --kind huddle,2,1,15,4 --steps 10000 --wind-direction constant:180 \
+  --kind final,2,1,15,4 --steps 10000 --wind-direction constant:180 \
   --wind-speed constant:1 --temperature constant:1
 ```
 
-Run with `--help` to list every option and the weather functions: `constant`, `linear`, `sine` and `step`. The CLI also accepts `--code` together with `--kind huddle,<values>`, which replaces only the hyperparameters, so you can search over them from one code.
+Run with `--help` to list every option and the weather functions: `constant`, `linear`, `sine` and `step`. The CLI also accepts `--code` together with `--kind final,<values>`, which replaces only the hyperparameters, so you can search over them from one code.
 
 ### Parameter code editor
 
@@ -58,7 +58,7 @@ When logging is on, each run writes a new folder `logs/<csv|parquet>/run_<time>/
 | --- | --- |
 | `replay.txt` | The code, kind, hyperparameters, seed, steps, log interval, map, population and distribution |
 | `environment.*` | `step`, `env_wind_strength` (0–2), `env_wind_dir` (degrees in [0, 360)), `env_cold_strength` (0–2) |
-| `penguins.*` | `step`, `peng_id`, `peng_pos_r`, `peng_pos_q`, plus `wellbeing`, `field_score` and `planning_stage` (0 not planned yet, 1 Local, 2 Shelter, 3 EdgeFollowing, 4 Exploring) for huddle penguins |
+| `penguins.*` | `step`, `peng_id`, `peng_pos_r`, `peng_pos_q`, plus `acc_field_score`, `field_score` and `planning_stage` (0 Stay, 1 Local, 2 Shelter, 3 EdgeFollowing, 4 Exploring) for final penguins |
 
 ### Tests and profiling
 
@@ -81,14 +81,14 @@ Set `PENGSIM_PROFILE_PATH` to write the profile to another file.
 
 1. Every penguin plans against the same frozen positions, in parallel, and produces a ranked list of preferred cells that always ends with its own cell.
 2. The penguins move one at a time in a random order. Each takes the first cell on its list that is still free.
-3. Each huddle penguin adds the score of its new cell to its wellbeing.
+3. Each final penguin adds the score of its new cell to its wellbeing.
 
 ![Simulation flow](src/Doc/simulation-flow.svg)
 
 There are two penguin kinds:
 
 - **0 CenterApproaching** is a demo rule. It steps toward the map center.
-- **1 Huddle** is the wellbeing rule described below.
+- **1 Final** is the wellbeing rule described below.
 
 ## Huddle penguin equations
 

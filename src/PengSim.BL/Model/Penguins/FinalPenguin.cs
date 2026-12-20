@@ -20,14 +20,14 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
     /// <summary>How many of the cells within <see cref="CrowdRadius"/> must be occupied to make a crowd.</summary>
     private const int MinimumCrowd = 8;
 
-    private static readonly IReadOnlyList<string> Columns = ["acc_field_score", "field_score", "planning_stage"];
+    private static readonly IReadOnlyList<string> Columns = ["wellbeing", "acc_field_score", "field_score", "planning_stage"];
 
     /// <summary>The six neighbor directions, shuffled every step so equal choices are random.</summary>
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
 
     private static readonly double FifthSqrt = Math.Pow(0.5, 1 / 5d);
 
-    private double _accFieldScore = 0;
+    private double _accFieldScore;
 
     /// <summary>The sum of all field scores the penguin has stood on.</summary>
     private double _wellbeing;
@@ -44,9 +44,10 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
     /// <inheritdoc />
     public override void WriteState(Span<double> values)
     {
-        values[0] = _accFieldScore;
-        values[1] = _lastScore;
-        values[2] = (int)_stage;
+        values[0] = _wellbeing;
+        values[1] = _accFieldScore;
+        values[2] = _lastScore;
+        values[3] = (int)_stage;
     }
 
     private protected override void PrepareStep(Random random)

@@ -3,8 +3,8 @@ using PengSim.BL.Contracts;
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// Kind 1: a penguin that collects warmth from its field and moves in four steps: rate the nearby fields,
-/// look into the distance for a better field, walk along the huddle edge, or take a random step.
+/// Kind 1: a penguin that collects warmth from its field. It stays while its field keeps it warm; otherwise it rates
+/// the nearby fields, looks into the distance for a better field, walks along the huddle edge, or takes a random step.
 /// </summary>
 internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : Penguin(id)
 {
@@ -25,11 +25,13 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
     /// <summary>The six neighbor directions, shuffled every step so equal choices are random.</summary>
     private readonly int[] _directions = [0, 1, 2, 3, 4, 5];
 
-    private static readonly double FifthSqrt = Math.Pow(0.5, 1 / 5d);
+    /// <summary>The factor that shrinks the wellbeing every step, 0.5^(1/5), so an old score counts half after five steps.</summary>
+    private static readonly double WellbeingDecay = Math.Pow(0.5, 1 / 5d);
 
+    /// <summary>The plain sum of all field scores the penguin has stood on, logged as performance.</summary>
     private double _accFieldScore;
 
-    /// <summary>The sum of all field scores the penguin has stood on.</summary>
+    /// <summary>The field scores the penguin has stood on, each shrunk by <see cref="WellbeingDecay"/> per step since.</summary>
     private double _wellbeing;
 
     /// <summary>The field score at the end of the last step.</summary>
@@ -57,22 +59,22 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
 
     private protected override IReadOnlyList<PenguinPosition> RankMoves(StepState state)
     {
-        // Reduce influence of past
-        _wellbeing = FifthSqrt * _wellbeing;
+        // Let older field scores fade before the forecasts below use the wellbeing.
+        _wellbeing = WellbeingDecay * _wellbeing;
         
         var here = PositionIn(state);
         var scoreHere = FieldScore(settings, state, here);
         
         var freeNeighbors = FreeNeighbors(state, here);
         
-        // 0. Forecasted wellbeing is enough
+        // 0. Stay if the own field keeps the penguin warm or no neighbor is free.
         if (StaysWarm(scoreHere) || freeNeighbors.Count == 0)
         {
             _stage = PlanningStage.Stay;
             return [here];
         }
         
-        // 1. Rate the nearby fields: stay or step to a warm neighbor.
+        // 1. Rate the nearby fields: step to the warmest neighbor that keeps the penguin warm.
         if (RateNearbyFields(state, here, freeNeighbors) is { } nearbyMoves)
         {
             _stage = PlanningStage.Local;
@@ -81,7 +83,7 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
 
         var inCrowd = IsInCrowd(state, here);
         
-        // 2. Look into the distance for a better field.
+        // 2. Look into the distance for a better field and take one step toward it.
         if (FindBetterField(state, here, inCrowd) is { } goal)
         {
             _stage = PlanningStage.Shelter;
@@ -250,7 +252,6 @@ internal sealed class FinalPenguin(ushort id, HuddleHyperparameters settings) : 
         var free = new List<PenguinPosition>(6);
         foreach (var direction in _directions)
         {
-            // Check if cell in direction is on map and is not occupied
             if (state.Map.GetCellInDirection(here, direction, 1) is { } cell 
                 && !state.Occupied.Contains(cell))
             {

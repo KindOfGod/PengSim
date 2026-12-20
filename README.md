@@ -58,7 +58,7 @@ When logging is on, each run writes a new folder `logs/<csv|parquet>/run_<time>/
 | --- | --- |
 | `replay.txt` | The code, kind, hyperparameters, seed, steps, log interval, map, population and distribution |
 | `environment.*` | `step`, `env_wind_strength` (0–2), `env_wind_dir` (degrees in [0, 360)), `env_cold_strength` (0–2) |
-| `penguins.*` | `step`, `peng_id`, `peng_pos_r`, `peng_pos_q`, plus `acc_field_score`, `field_score` and `planning_stage` (0 Stay, 1 Local, 2 Shelter, 3 EdgeFollowing, 4 Exploring) for final penguins |
+| `penguins.*` | `step`, `peng_id`, `peng_pos_r`, `peng_pos_q`, plus `wellbeing`, `acc_field_score`, `field_score` and `planning_stage` (0 Stay, 1 Local, 2 Shelter, 3 EdgeFollowing, 4 Exploring) for final penguins |
 
 ### Tests and profiling
 
@@ -81,7 +81,7 @@ Set `PENGSIM_PROFILE_PATH` to write the profile to another file.
 
 1. Every penguin plans against the same frozen positions, in parallel, and produces a ranked list of preferred cells that always ends with its own cell.
 2. The penguins move one at a time in a random order. Each takes the first cell on its list that is still free.
-3. Each final penguin adds the score of its new cell to its wellbeing.
+3. Each final penguin lets its wellbeing fade and adds the score of its new cell.
 
 ![Simulation flow](src/Doc/simulation-flow.svg)
 
@@ -90,29 +90,35 @@ There are two penguin kinds:
 - **0 CenterApproaching** is a demo rule. It steps toward the map center.
 - **1 Final** is the wellbeing rule described below.
 
-## Huddle penguin equations
+## Final penguin equations
 
 The hyperparameters are the neighbor weight $X$, the wind weight $Y$, the sight range $Z$, and the forecast $H$ in steps. The environment factors are wind $W$ and cold $K$, each from 0 to 2, where 1 is normal.
 
-**Field score.** For each ring $d$ around a cell, $B_d$ and $E_d$ count the occupied and empty slots, and $S_d$ and $U_d$ count the sheltered and open upwind slots. The upwind slots are the slot straight upwind, weighted 1, and its two flanks, weighted ¼ each. A slot off the map counts as empty.
+**Field score.** The score of a cell sums the five rings around it, whatever the sight range:
 
 $$
-F = \sum_{d=1}^{5} \frac{X\times(B_d - K E_d) + [W>0]\; Y\times(S_d - W U_d)}{d^2 (X+Y)}
+F = \sum_{d=1}^{5} \frac{X \cdot N_d + Y \cdot U_d}{(X+Y)\, d^2}
 $$
 
-The integer weights set the relative contribution of neighbors and wind. For example, $(2,1)$ and $(4,2)$ both give neighbors a share of $2/3$ and wind a share of $1/3$. The leeward shelter bonus uses the same wind share. When both weights are zero, the field score and the bonus are zero.
+- **Neighbors.** Ring $d$ has $6d$ slots, $B_d$ of them occupied. Each occupied slot earns 1, each empty slot costs $K$: $N_d = B_d - K\,(6d - B_d)$.
+- **Wind.** Only the three upwind slots of the ring count: the slot straight upwind with weight 1 and its two flanks with ¼ each, $\frac32$ in total. With $S_d$ the weight of the occupied ones, $U_d = S_d - W\,(\frac32 - S_d)$. In calm weather $U_d = 0$.
 
-**Wellbeing.** It starts at zero and adds the score of the cell the penguin stands on after each step:
+Slots off the map count as empty. When a penguin rates another cell, its own cell counts as empty. The weights only set a ratio: $(2,1)$ and $(4,2)$ both give neighbors $2/3$ and wind $1/3$. When both are zero, every score is zero.
+
+**Wellbeing.** Older scores fade with a half-life of five steps. After each step the penguin adds the score of the cell it now stands on:
 
 $$
-WB_0 = 0, \qquad WB_{t+1} = WB_t + F
+WB_0 = 0, \qquad WB_{t+1} = 0.5^{1/5}\, WB_t + F
 $$
 
-**The four movement rules**, checked in this order:
+A cell **keeps the penguin warm** if $0.5^{1/5}\, WB_t + H \cdot F > 0$. The log also holds `acc_field_score`, the plain sum of all scores.
 
-1. **Check locally.** If $WB_t + H \cdot F > 0$, the penguin stays. Otherwise it moves to the free neighbor with the highest $F$ among those that pass the same test.
-2. **Look for shelter within sight.** It picks a better free cell within $Z$ steps next to other penguins and takes one step toward it. Targets that pass the forecast test come first. Among those, the highest $F$ plus leeward shelter wins, then the shortest distance.
-3. **Follow the huddle edge.** With wind and at least 8 penguins within two steps, it keeps contact with the same edge bird and takes the free step that moves furthest downwind: the largest $p(s) = \Delta r(s) \cdot \hat w > 0$.
-4. **Explore at random.** Otherwise it takes the first free neighbor in a random order. If every neighbor is occupied, it stays.
+**Crowd.** A penguin stands in a crowd when at least 8 of the 18 cells within two steps are occupied.
 
-![Parameter und Entscheidungslogik des Wohlbefindens](src/Doc/wellbeing.png)
+**The movement rules**, checked in this order:
+
+0. **Stay.** If its own cell keeps it warm or no neighbor is free, it stays.
+1. **Check locally.** If a free neighbor keeps it warm, it moves to the best one.
+2. **Look for a better cell within sight.** It rates the free cells next to penguins within $Z$ steps that it can reach over free cells, and takes one step toward the best one. In a crowd only cells that keep it warm count; otherwise all of them do.
+3. **Follow the huddle edge.** In a crowd it steps downwind, straight downwind first. Without wind it stays.
+4. **Explore at random.** Otherwise it tries every neighbor in a random order.

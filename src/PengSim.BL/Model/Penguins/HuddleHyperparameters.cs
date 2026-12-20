@@ -1,7 +1,7 @@
 namespace PengSim.BL.Model.Penguins;
 
 /// <summary>
-/// The hyperparameters of the huddle kind, fixed for a whole run.
+/// The hyperparameters of the final kind, fixed for a whole run.
 /// </summary>
 /// <param name="NeighborWeight">The weight of a nearby bird, or of its absence, in a field score.</param>
 /// <param name="WindWeight">The extra weight of a bird, or of its absence, on the upwind side.</param>
@@ -15,7 +15,7 @@ public readonly record struct HuddleHyperparameters(ushort NeighborWeight, ushor
     /// <summary>The names of the hyperparameters in their fixed order, as the CLI, the replay file and the editor show them.</summary>
     public static IReadOnlyList<string> Names { get; } = ["neighbor_weight", "wind_weight", "sight_range", "forecast_steps"];
 
-    /// <summary>Starting hyperparameters of the huddle kind.</summary>
+    /// <summary>Starting hyperparameters of the final kind.</summary>
     public static HuddleHyperparameters Default { get; } = new(2, 1, 15);
 
     /// <summary>Divides both weights by X + Y so that only their ratio affects scoring.</summary>

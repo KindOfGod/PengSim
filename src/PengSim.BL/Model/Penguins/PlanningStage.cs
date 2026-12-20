@@ -6,15 +6,15 @@ internal enum PlanningStage
     /// <summary>It stays because its own field keeps it warm or no neighbor is free.</summary>
     Stay = 0,
 
-    /// <summary>It stays or steps to a neighbor whose forecast is positive, or it is boxed in.</summary>
+    /// <summary>It steps to the free neighbor with the best score among those that keep it warm.</summary>
     Local = 1,
 
-    /// <summary>It heads for a visible shelter target.</summary>
+    /// <summary>It takes one step toward the best reachable free field next to a penguin in sight.</summary>
     Shelter = 2,
 
-    /// <summary>It follows the group edge downwind.</summary>
+    /// <summary>In a crowd, it steps downwind, or stays when there is no wind.</summary>
     EdgeFollowing = 3,
 
-    /// <summary>It explores a free neighbor in its seeded direction order.</summary>
+    /// <summary>It tries every neighbor, free or not, in its seeded direction order.</summary>
     Exploring = 4,
 }
